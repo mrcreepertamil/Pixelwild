@@ -33,7 +33,14 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); letter-spacing: -.04em; }
 .world-info { gap: 8px; color: #d6e6cf; font-size: 12px; }
 .sun-icon { color: #f4d47d; font-size: 20px; }
 .canvas-wrap { position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 11px; background: #87c8dc; }
-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline: none; }
+.canvas-wrap { aspect-ratio: 16 / 9; }
+.crosshair { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); pointer-events: none; }
+.crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 1px 2px #172319; }
+.crosshair::before { left: 6px; top: 1px; width: 2px; height: 12px; }
+.crosshair::after { left: 1px; top: 6px; width: 12px; height: 2px; }
+.play-hint { position: absolute; left: 50%; top: calc(50% + 28px); transform: translateX(-50%); padding: 6px 10px; border-radius: 6px; color: white; background: rgba(14,27,20,.65); font-size: 11px; pointer-events: none; }
+.canvas-wrap:has(canvas:fullscreen) { border-radius: 0; }
 .game-footer { gap: 15px; padding: 14px 2px 0; }
 .hotbar { display: flex; gap: 7px; }
 .slot { position: relative; display: grid; place-items: center; width: 49px; height: 49px; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; background: #26382c; color: white; cursor: pointer; }
@@ -68,7 +75,8 @@ kbd { padding: 3px 5px; border: 1px solid rgba(255,255,255,.16); border-radius: 
   .selected-name { font-size: 10px; }
   .help-row { font-size: 9px; }
   .mobile-controls { position: absolute; right: 10px; bottom: 10px; left: 10px; display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
-  .move-controls, .action-controls { display: flex; gap: 6px; pointer-events: auto; }
+  .move-controls, .action-controls { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
+  .move-row { display: flex; gap: 4px; }
   .touch-button { min-width: 39px; min-height: 39px; padding: 5px; border: 1px solid rgba(255,255,255,.35); border-radius: 9px; color: white; background: rgba(20,39,28,.72); font-size: 10px; font-weight: 800; touch-action: none; }
 }
 
@@ -105,4 +113,13 @@ kbd { padding: 3px 5px; border: 1px solid rgba(255,255,255,.16); border-radius: 
   .help-row { padding-top: 5px; }
   .mobile-controls { bottom: 6px; }
   .touch-button { min-width: 34px; min-height: 34px; }
+}
+
+@media (max-width: 650px) {
+  .canvas-wrap { min-height: 0; }
+  .mobile-controls { bottom: 7px; }
+  .touch-button { min-width: 35px; min-height: 35px; opacity: .9; }
+}
+@media (pointer: coarse) {
+  .play-hint { display: none; }
 }
