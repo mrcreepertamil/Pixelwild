@@ -466,7 +466,8 @@ document.querySelector("#reset-button").addEventListener("click", () => {
 function update(dt) {
   movePlayer(dt);
   updateCamera();
-  dayTime = (dayTime + dt / 150) % 1;
+  // Minecraft-style clock: 20 ticks per real second, 24,000 ticks per full day.
+  dayTime = (dayTime + (dt * 20) / 24000) % 1;
   mineCooldown = Math.max(0, mineCooldown - dt);
   if (toastTimer > 0) {
     toastTimer -= dt;
