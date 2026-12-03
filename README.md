@@ -24,3 +24,7 @@ World saves are stored in the browser's local storage on the device where you pl
 - `main.js` — main game entry point and current prototype systems
 
 As Pixelwild grows, systems in `main.js` will be separated into reusable engine modules.
+
+## Deployment
+
+The repository is connected to Cloudflare Pages. The `main` branch is configured as the production branch, and Pages serves the static files from the repository root.
