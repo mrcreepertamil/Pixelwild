@@ -39,14 +39,14 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
 renderer.setSize(canvas.clientWidth || 960, canvas.clientHeight || 540, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const hemiLight = new THREE.HemisphereLight(0xc8e8ff, 0x53633d, 1.35);
 scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff0cf, 2.1);
 sunLight.position.set(-18, 28, 15);
-sunLight.castShadow = true;
+sunLight.castShadow = false;
 sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.left = -35;
 sunLight.shadow.camera.right = 35;
@@ -65,7 +65,7 @@ for (const [id, data] of Object.entries(BLOCKS)) {
 
 const player = { x: WORLD_SIZE / 2, y: 12, z: WORLD_SIZE / 2, vy: 0, yaw: 0, pitch: 0, grounded: false };
 let selectedSlot = 0;
-let dayTime = 0.18;
+let dayTime = 0.35;
 let lastFrame = 0;
 let toastTimer = 0;
 let lookPointer = null;
@@ -132,8 +132,8 @@ function rebuildWorld() {
   const dummy = new THREE.Object3D();
   for (const [id, positions] of grouped) {
     const mesh = new THREE.InstancedMesh(blockGeometry, materials[id], positions.length);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
     positions.forEach(([x, y, z], i) => {
       dummy.position.set(x + .5, y + .5, z + .5);
       dummy.updateMatrix();
@@ -199,14 +199,15 @@ function updatePlayer(dt) {
 }
 function updateDayNight(dt) {
   dayTime = (dayTime + dt * TICKS_PER_SECOND / DAY_TICKS) % 1;
-  const daylight = Math.max(0, Math.sin(dayTime * Math.PI * 2));
+  const sunAngle = (dayTime - 0.25) * Math.PI * 2;
+  const daylight = Math.max(0, Math.sin(sunAngle));
   const skyDay = new THREE.Color(0x83c6dc), skyNight = new THREE.Color(0x101b31);
   const sky = skyNight.clone().lerp(skyDay, Math.pow(daylight, .55));
   scene.background.copy(sky);
   scene.fog.color.copy(sky);
   hemiLight.intensity = .18 + daylight * 1.25;
   sunLight.intensity = .08 + daylight * 2.1;
-  sunLight.position.set(Math.cos(dayTime * Math.PI * 2) * 35, Math.sin(dayTime * Math.PI * 2) * 35, 12);
+  sunLight.position.set(Math.cos(sunAngle) * 35, Math.sin(sunAngle) * 35, 12);
   sunBall.visible = daylight > .02;
   moonBall.visible = daylight < .08;
   sunBall.position.copy(sunLight.position).normalize().multiplyScalar(42);
@@ -271,7 +272,7 @@ function loadWorld() {
     blocks.clear();
     for (const [k, id] of data.blocks) if (BLOCKS[id]?.solid) blocks.set(k, id);
     if (data.player) Object.assign(player, data.player);
-    dayTime = Number.isFinite(data.dayTime) ? data.dayTime : .18;
+    dayTime = Number.isFinite(data.dayTime) ? data.dayTime : .35;
     rebuildWorld();
     saveStatus.textContent = "World loaded";
     return true;
