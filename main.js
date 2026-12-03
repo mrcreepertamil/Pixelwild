@@ -1,397 +1,330 @@
-// Pixelwild — main game entry point.
-// The game systems live here for the first prototype and can be split into
-// engine/ modules as the project grows.
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js";
 
+// Pixelwild — first-person 3D voxel sandbox.
 const canvas = document.querySelector("#game");
-const ctx = canvas.getContext("2d");
 const saveStatus = document.querySelector("#save-status");
 const toast = document.querySelector("#toast");
 const timeLabel = document.querySelector("#time-label");
 const selectedName = document.querySelector("#selected-name");
+const playHint = document.querySelector("#play-hint");
 
-const VIEW_W = canvas.width;
-const VIEW_H = canvas.height;
-const TILE = 32;
-const WORLD_W = 180;
-const WORLD_H = 64;
-const GRAVITY = 1500;
-const MOVE_SPEED = 230;
-const JUMP_SPEED = 540;
-const SAVE_KEY = "pixelwild-world-v1";
-
+const WORLD_SIZE = 48;
+const WORLD_DEPTH = 24;
+const SAVE_KEY = "pixelwild-3d-world-v1";
+const DAY_TICKS = 24000;
+const TICKS_PER_SECOND = 20;
 const BLOCKS = {
   0: { name: "Air", solid: false },
-  1: { name: "Grass", solid: true, color: "#79b84f" },
-  2: { name: "Dirt", solid: true, color: "#93613d" },
-  3: { name: "Stone", solid: true, color: "#828d88" },
-  4: { name: "Wood", solid: true, color: "#a87543" },
-  5: { name: "Leaves", solid: true, color: "#4f9149" }
+  1: { name: "Grass", solid: true, color: 0x79b84f },
+  2: { name: "Dirt", solid: true, color: 0x93613d },
+  3: { name: "Stone", solid: true, color: 0x828d88 },
+  4: { name: "Wood", solid: true, color: 0xa87543 },
+  5: { name: "Leaves", solid: true, color: 0x4f9149 }
 };
 const HOTBAR = [1, 2, 3, 4];
-const keys = new Set();
-const pointer = { x: 0, y: 0, inside: false, down: false };
-const touch = { left: false, right: false, jump: false };
+const held = new Set();
+const touch = { left: false, right: false, forward: false, back: false, jump: false };
+const blocks = new Map();
+const blockMeshes = new Map();
+const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
+const raycaster = new THREE.Raycaster();
+raycaster.far = 5.2;
 
-let world = [];
-let surface = [];
-let selectedSlot = 0;
-let cameraX = 0;
-let cameraY = 0;
-let dayTime = 0.18;
-let lastFrame = 0;
-let mineCooldown = 0;
-let toastTimer = 0;
-let dirty = false;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x83c6dc);
+scene.fog = new THREE.Fog(0x83c6dc, 22, 58);
+const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.1, 100);
+camera.rotation.order = "YXZ";
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+renderer.setSize(canvas.clientWidth || 960, canvas.clientHeight || 540, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-const player = {
-  x: 8 * TILE,
-  y: 0,
-  w: 21,
-  h: 48,
-  vx: 0,
-  vy: 0,
-  onGround: false,
-  facing: 1
-};
+const hemiLight = new THREE.HemisphereLight(0xc8e8ff, 0x53633d, 1.35);
+scene.add(hemiLight);
+const sunLight = new THREE.DirectionalLight(0xfff0cf, 2.1);
+sunLight.position.set(-18, 28, 15);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.left = -35;
+sunLight.shadow.camera.right = 35;
+sunLight.shadow.camera.top = 35;
+sunLight.shadow.camera.bottom = -35;
+scene.add(sunLight);
+const sunBall = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe7a0 }));
+scene.add(sunBall);
+const moonBall = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 8), new THREE.MeshBasicMaterial({ color: 0xdce8f5 }));
+scene.add(moonBall);
 
-function hash(n) {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
+const materials = {};
+for (const [id, data] of Object.entries(BLOCKS)) {
+  if (Number(id) && data.solid) materials[id] = new THREE.MeshLambertMaterial({ color: data.color });
 }
 
+const player = { x: WORLD_SIZE / 2, y: 12, z: WORLD_SIZE / 2, vy: 0, yaw: 0, pitch: 0, grounded: false };
+let selectedSlot = 0;
+let dayTime = 0.18;
+let lastFrame = 0;
+let toastTimer = 0;
+let lookPointer = null;
+let lastTouchLook = null;
+let hasLooked = false;
+
+function key(x, y, z) { return x + "," + y + "," + z; }
+function parseKey(k) { return k.split(",").map(Number); }
+function hash(x, z) {
+  const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+function terrainHeight(x, z) {
+  return Math.max(3, Math.min(10, Math.floor(6 + Math.sin(x * .22) * 1.4 + Math.cos(z * .19) * 1.3 + (hash(x, z) - .5) * 2)));
+}
+function setBlock(x, y, z, id) {
+  const k = key(x, y, z);
+  if (id === 0) blocks.delete(k);
+  else blocks.set(k, id);
+}
+function getBlock(x, y, z) {
+  if (x < 0 || z < 0 || x >= WORLD_SIZE || z >= WORLD_SIZE || y < 0) return 3;
+  return blocks.get(key(x, y, z)) || 0;
+}
 function generateWorld() {
-  world = Array.from({ length: WORLD_H }, () => Array(WORLD_W).fill(0));
-  surface = [];
-  let height = 27;
-  for (let x = 0; x < WORLD_W; x++) {
-    height += (hash(x * 0.73) - 0.5) * 2.2;
-    height = Math.max(19, Math.min(34, height));
-    const top = Math.round(height + Math.sin(x * 0.09) * 2);
-    surface[x] = top;
-    for (let y = top; y < WORLD_H; y++) {
-      if (y === top) world[y][x] = 1;
-      else if (y < top + 4) world[y][x] = 2;
-      else world[y][x] = 3;
+  blocks.clear();
+  for (let x = 0; x < WORLD_SIZE; x++) {
+    for (let z = 0; z < WORLD_SIZE; z++) {
+      const top = terrainHeight(x, z);
+      for (let y = 0; y < top; y++) setBlock(x, y, z, y === top - 1 ? 1 : y >= top - 4 ? 2 : 3);
     }
   }
-
-  // Small trees, spaced out so the starting area stays readable.
-  for (let x = 12; x < WORLD_W - 8; x++) {
-    if (hash(x * 3.1) > 0.91 && Math.abs(x - 8) > 5) {
-      const ground = surface[x];
-      for (let y = ground - 4; y < ground; y++) world[y][x] = 4;
-      for (let dy = -6; dy <= -3; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          if (Math.abs(dx) + Math.abs(dy + 4) < 4 && world[ground + dy]?.[x + dx] === 0) {
-            world[ground + dy][x + dx] = 5;
+  for (let x = 3; x < WORLD_SIZE - 3; x++) {
+    for (let z = 3; z < WORLD_SIZE - 3; z++) {
+      if (hash(x * 7, z * 11) > .985 && Math.hypot(x - WORLD_SIZE / 2, z - WORLD_SIZE / 2) > 7) {
+        const ground = terrainHeight(x, z);
+        for (let y = ground; y < ground + 4; y++) setBlock(x, y, z, 4);
+        for (let dy = 2; dy <= 5; dy++) {
+          for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+            if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - 3) < 5 && getBlock(x + dx, ground + dy, z + dz) === 0) setBlock(x + dx, ground + dy, z + dz, 5);
           }
         }
       }
     }
   }
-
-  // A shallow, safe starter clearing.
-  const startX = 8;
-  for (let x = startX - 2; x <= startX + 2; x++) {
-    const top = surface[x];
-    for (let y = top - 5; y < top; y++) world[y][x] = 0;
-  }
-  player.x = startX * TILE;
-  player.y = (surface[startX] - 3) * TILE - player.h;
-  player.vx = 0;
+  const sx = Math.floor(WORLD_SIZE / 2), sz = Math.floor(WORLD_SIZE / 2);
+  player.x = sx + .5;
+  player.z = sz + .5;
+  player.y = terrainHeight(sx, sz) + .02;
   player.vy = 0;
-  dirty = true;
+  rebuildWorld();
 }
-
-function tileAt(tx, ty) {
-  if (tx < 0 || tx >= WORLD_W || ty >= WORLD_H) return 3;
-  if (ty < 0) return 0;
-  return world[ty]?.[tx] ?? 0;
+function rebuildWorld() {
+  for (const mesh of blockMeshes.values()) {
+    scene.remove(mesh);
+    mesh.dispose?.();
+  }
+  blockMeshes.clear();
+  const grouped = new Map();
+  for (const [k, id] of blocks) {
+    if (!grouped.has(id)) grouped.set(id, []);
+    grouped.get(id).push(parseKey(k));
+  }
+  const dummy = new THREE.Object3D();
+  for (const [id, positions] of grouped) {
+    const mesh = new THREE.InstancedMesh(blockGeometry, materials[id], positions.length);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    positions.forEach(([x, y, z], i) => {
+      dummy.position.set(x + .5, y + .5, z + .5);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.userData.blockPositions = positions;
+    mesh.userData.blockId = id;
+    scene.add(mesh);
+    blockMeshes.set(id, mesh);
+  }
 }
-
-function setTile(tx, ty, id) {
-  if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return false;
-  world[ty][tx] = id;
-  dirty = true;
-  return true;
+function resize() {
+  const w = Math.max(1, canvas.clientWidth);
+  const h = Math.max(1, canvas.clientHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
 }
+new ResizeObserver(resize).observe(canvas);
 
-function collides(x, y, w, h) {
-  const left = Math.floor(x / TILE);
-  const right = Math.floor((x + w - 1) / TILE);
-  const top = Math.floor(y / TILE);
-  const bottom = Math.floor((y + h - 1) / TILE);
-  for (let ty = top; ty <= bottom; ty++) {
-    for (let tx = left; tx <= right; tx++) {
-      if (BLOCKS[tileAt(tx, ty)]?.solid) return true;
-    }
+function collidesAt(x, feetY, z) {
+  const radius = .29, height = 1.75;
+  const minX = Math.floor(x - radius), maxX = Math.floor(x + radius);
+  const minZ = Math.floor(z - radius), maxZ = Math.floor(z + radius);
+  const minY = Math.floor(feetY + .04), maxY = Math.floor(feetY + height - .04);
+  for (let bx = minX; bx <= maxX; bx++) for (let bz = minZ; bz <= maxZ; bz++) for (let by = minY; by <= maxY; by++) {
+    if (BLOCKS[getBlock(bx, by, bz)]?.solid) return true;
   }
   return false;
 }
+function updatePlayer(dt) {
+  const forward = (held.has("w") || held.has("arrowup") || touch.forward ? 1 : 0) - (held.has("s") || held.has("arrowdown") || touch.back ? 1 : 0);
+  const strafe = (held.has("d") || held.has("arrowright") || touch.right ? 1 : 0) - (held.has("a") || held.has("arrowleft") || touch.left ? 1 : 0);
+  const speed = held.has("shift") ? 7.2 : 5.2;
+  const length = Math.hypot(forward, strafe) || 1;
+  const dx = (Math.sin(player.yaw) * forward + Math.cos(player.yaw) * strafe) * speed * dt / length;
+  const dz = (-Math.cos(player.yaw) * forward + Math.sin(player.yaw) * strafe) * speed * dt / length;
+  if (!collidesAt(player.x + dx, player.y, player.z)) player.x += dx;
+  if (!collidesAt(player.x, player.y, player.z + dz)) player.z += dz;
 
-function movePlayer(dt) {
-  const left = keys.has("a") || keys.has("arrowleft") || touch.left;
-  const right = keys.has("d") || keys.has("arrowright") || touch.right;
-  player.vx = (right ? 1 : 0) - (left ? 1 : 0);
-  player.vx *= MOVE_SPEED;
-  if (player.vx) player.facing = Math.sign(player.vx);
-
-  const jumpPressed = keys.has(" ") || keys.has("w") || keys.has("arrowup") || touch.jump;
-  if (jumpPressed && player.onGround) {
-    player.vy = -JUMP_SPEED;
-    player.onGround = false;
+  if ((held.has(" ") || touch.jump) && player.grounded) {
+    player.vy = 8.2;
+    player.grounded = false;
   }
-
-  player.vy = Math.min(player.vy + GRAVITY * dt, 900);
-  const nextX = player.x + player.vx * dt;
-  if (!collides(nextX, player.y, player.w, player.h)) player.x = nextX;
-  else player.vx = 0;
-
+  player.vy -= 22 * dt;
   const nextY = player.y + player.vy * dt;
-  if (!collides(player.x, nextY, player.w, player.h)) {
+  if (!collidesAt(player.x, nextY, player.z)) {
     player.y = nextY;
-    player.onGround = false;
+    player.grounded = false;
   } else {
-    if (player.vy > 0) player.onGround = true;
+    if (player.vy < 0) player.grounded = true;
     player.vy = 0;
   }
-
-  player.x = Math.max(0, Math.min(WORLD_W * TILE - player.w, player.x));
-  if (player.y > WORLD_H * TILE) {
-    player.x = 8 * TILE;
-    player.y = (surface[8] - 3) * TILE - player.h;
+  if (player.y < -10) {
+    player.x = WORLD_SIZE / 2 + .5;
+    player.z = WORLD_SIZE / 2 + .5;
+    player.y = terrainHeight(Math.floor(player.x), Math.floor(player.z)) + .1;
     player.vy = 0;
   }
+  camera.position.set(player.x, player.y + 1.62, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
 }
-
-function drawBlock(id, x, y, size = TILE) {
-  if (id === 0) return;
-  const px = Math.floor(x);
-  const py = Math.floor(y);
-  ctx.fillStyle = BLOCKS[id].color;
-  ctx.fillRect(px, py, size, size);
-  if (id === 1) {
-    ctx.fillStyle = "#a0d66b";
-    ctx.fillRect(px, py, size, 7);
-    ctx.fillStyle = "#689b43";
-    ctx.fillRect(px, py + 7, size, 3);
-    ctx.fillStyle = "#8c5e3c";
-    ctx.fillRect(px, py + 10, size, size - 10);
-  } else if (id === 2) {
-    ctx.fillStyle = "rgba(55,32,19,.18)";
-    ctx.fillRect(px + 5, py + 8, 4, 3);
-    ctx.fillRect(px + 21, py + 20, 5, 4);
-    ctx.fillStyle = "rgba(255,210,150,.13)";
-    ctx.fillRect(px + 13, py + 4, 3, 3);
-  } else if (id === 3) {
-    ctx.fillStyle = "rgba(255,255,255,.13)";
-    ctx.fillRect(px + 5, py + 6, 8, 3);
-    ctx.fillRect(px + 19, py + 19, 7, 3);
-    ctx.fillStyle = "rgba(0,0,0,.12)";
-    ctx.fillRect(px + 13, py + 12, 5, 4);
-  } else if (id === 4) {
-    ctx.fillStyle = "#87572f";
-    ctx.fillRect(px + 7, py, 4, size);
-    ctx.fillRect(px + 21, py, 3, size);
-    ctx.fillStyle = "rgba(255,220,160,.2)";
-    ctx.fillRect(px + 14, py, 2, size);
-  } else if (id === 5) {
-    ctx.fillStyle = "rgba(180,235,120,.22)";
-    ctx.fillRect(px + 5, py + 5, 8, 7);
-    ctx.fillRect(px + 19, py + 17, 7, 6);
-  }
-  ctx.strokeStyle = "rgba(20,35,24,.12)";
-  ctx.strokeRect(px + .5, py + .5, size - 1, size - 1);
+function updateDayNight(dt) {
+  dayTime = (dayTime + dt * TICKS_PER_SECOND / DAY_TICKS) % 1;
+  const daylight = Math.max(0, Math.sin(dayTime * Math.PI * 2));
+  const skyDay = new THREE.Color(0x83c6dc), skyNight = new THREE.Color(0x101b31);
+  const sky = skyNight.clone().lerp(skyDay, Math.pow(daylight, .55));
+  scene.background.copy(sky);
+  scene.fog.color.copy(sky);
+  hemiLight.intensity = .18 + daylight * 1.25;
+  sunLight.intensity = .08 + daylight * 2.1;
+  sunLight.position.set(Math.cos(dayTime * Math.PI * 2) * 35, Math.sin(dayTime * Math.PI * 2) * 35, 12);
+  sunBall.visible = daylight > .02;
+  moonBall.visible = daylight < .08;
+  sunBall.position.copy(sunLight.position).normalize().multiplyScalar(42);
+  moonBall.position.copy(sunLight.position).normalize().multiplyScalar(-42);
+  const hour = Math.floor(dayTime * 24);
+  timeLabel.textContent = hour < 5 || hour >= 20 ? "Night" : hour < 11 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
 }
-
-function drawSky() {
-  const daylight = (Math.sin(dayTime * Math.PI * 2 - Math.PI / 2) + 1) / 2;
-  const top = mixColor([24, 43, 69], [91, 177, 211], daylight);
-  const bottom = mixColor([48, 67, 86], [185, 224, 220], daylight);
-  const gradient = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-  gradient.addColorStop(0, top);
-  gradient.addColorStop(1, bottom);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-
-  // Distant hills.
-  ctx.fillStyle = daylight > .25 ? "rgba(67,117,104,.28)" : "rgba(12,28,42,.35)";
-  for (let i = 0; i < 7; i++) {
-    const x = i * 190 - (cameraX * .18 % 190);
-    ctx.beginPath();
-    ctx.moveTo(x - 90, 340);
-    ctx.quadraticCurveTo(x + 55, 210 + (i % 3) * 24, x + 210, 340);
-    ctx.lineTo(x + 210, 440);
-    ctx.lineTo(x - 90, 440);
-    ctx.fill();
-  }
-
-  const sunX = 90 + dayTime * (VIEW_W - 180);
-  const sunY = 115 + Math.sin(dayTime * Math.PI) * -28;
-  ctx.fillStyle = daylight > .2 ? "rgba(255,238,170,.9)" : "rgba(220,230,244,.8)";
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, 23, 0, Math.PI * 2);
-  ctx.fill();
+function getTarget() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObjects([...blockMeshes.values()], false);
+  return hits.find(hit => hit.distance <= 5.2) || null;
 }
-
-function mixColor(a, b, t) {
-  return "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",") + ")";
-}
-
-function drawWorld() {
-  const startX = Math.max(0, Math.floor(cameraX / TILE) - 1);
-  const endX = Math.min(WORLD_W, Math.ceil((cameraX + VIEW_W) / TILE) + 1);
-  const startY = Math.max(0, Math.floor(cameraY / TILE) - 1);
-  const endY = Math.min(WORLD_H, Math.ceil((cameraY + VIEW_H) / TILE) + 1);
-
-  for (let y = startY; y < endY; y++) {
-    for (let x = startX; x < endX; x++) {
-      const id = world[y][x];
-      if (id) drawBlock(id, x * TILE - cameraX, y * TILE - cameraY);
-    }
-  }
-}
-
-function drawPlayer() {
-  const x = Math.round(player.x - cameraX);
-  const y = Math.round(player.y - cameraY);
-  // Shadow
-  ctx.fillStyle = "rgba(25,40,35,.2)";
-  ctx.fillRect(x - 3, y + player.h - 2, player.w + 6, 5);
-  // Legs
-  ctx.fillStyle = "#344f8a";
-  ctx.fillRect(x + 3, y + 31, 7, 16);
-  ctx.fillRect(x + 12, y + 31, 7, 16);
-  // Shirt
-  ctx.fillStyle = "#d46d42";
-  ctx.fillRect(x + 2, y + 16, 18, 17);
-  ctx.fillStyle = "#f0a06a";
-  ctx.fillRect(x + 8, y + 17, 3, 13);
-  // Head
-  ctx.fillStyle = "#e8b58a";
-  ctx.fillRect(x + 3, y + 2, 16, 15);
-  ctx.fillStyle = "#49372c";
-  ctx.fillRect(x + 2, y, 18, 5);
-  ctx.fillRect(x + 2, y + 5, 3, 5);
-  ctx.fillStyle = "#28352f";
-  ctx.fillRect(x + (player.facing > 0 ? 14 : 5), y + 8, 3, 3);
-}
-
-function updateCamera() {
-  cameraX = Math.max(0, Math.min(WORLD_W * TILE - VIEW_W, player.x + player.w / 2 - VIEW_W / 2));
-  cameraY = Math.max(0, Math.min(WORLD_H * TILE - VIEW_H, player.y + player.h / 2 - VIEW_H / 2));
-}
-
-function render() {
-  drawSky();
-  drawWorld();
-  drawPlayer();
-  drawTarget();
-  const daylight = (Math.sin(dayTime * Math.PI * 2 - Math.PI / 2) + 1) / 2;
-  ctx.fillStyle = "rgba(12,22,18," + (0.03 + (1 - daylight) * .28) + ")";
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-}
-
-function drawTarget() {
-  if (!pointer.inside) return;
-  const tx = Math.floor((pointer.x + cameraX) / TILE);
-  const ty = Math.floor((pointer.y + cameraY) / TILE);
-  if (Math.abs(tx * TILE + TILE / 2 - (player.x + player.w / 2)) > TILE * 5 ||
-      Math.abs(ty * TILE + TILE / 2 - (player.y + player.h / 2)) > TILE * 5) return;
-  ctx.strokeStyle = "rgba(255,255,255,.9)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(tx * TILE - cameraX + 2, ty * TILE - cameraY + 2, TILE - 4, TILE - 4);
-  ctx.lineWidth = 1;
-}
-
-function screenToTile(event) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: Math.floor(((event.clientX - rect.left) / rect.width * VIEW_W + cameraX) / TILE),
-    y: Math.floor(((event.clientY - rect.top) / rect.height * VIEW_H + cameraY) / TILE)
-  };
-}
-
-function inReach(tx, ty) {
-  const dx = tx * TILE + TILE / 2 - (player.x + player.w / 2);
-  const dy = ty * TILE + TILE / 2 - (player.y + player.h / 2);
-  return Math.hypot(dx, dy) <= TILE * 5;
-}
-
-function mineAt(tx, ty) {
-  if (!inReach(tx, ty) || !tileAt(tx, ty)) return;
-  setTile(tx, ty, 0);
+function mineBlock() {
+  const hit = getTarget();
+  if (!hit) return;
+  const [x, y, z] = hit.object.userData.blockPositions[hit.instanceId];
+  setBlock(x, y, z, 0);
+  rebuildWorld();
   showToast("Block mined");
 }
-
-function placeAt(tx, ty) {
-  if (!inReach(tx, ty) || tileAt(tx, ty) !== 0) return;
-  const id = HOTBAR[selectedSlot];
-  const overlapsPlayer = player.x < (tx + 1) * TILE && player.x + player.w > tx * TILE &&
-    player.y < (ty + 1) * TILE && player.y + player.h > ty * TILE;
-  if (overlapsPlayer) return;
-  const neighbors = [[1,0],[-1,0],[0,1],[0,-1]];
-  if (!neighbors.some(([dx,dy]) => tileAt(tx + dx, ty + dy) !== 0)) return;
-  setTile(tx, ty, id);
+function placeBlock() {
+  const hit = getTarget();
+  if (!hit) return;
+  const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  const x = Math.floor(hit.point.x + normal.x * .51);
+  const y = Math.floor(hit.point.y + normal.y * .51);
+  const z = Math.floor(hit.point.z + normal.z * .51);
+  if (getBlock(x, y, z) !== 0) return;
+  const overlaps = player.x + .29 > x && player.x - .29 < x + 1 && player.z + .29 > z && player.z - .29 < z + 1 && player.y < y + 1 && player.y + 1.75 > y;
+  if (overlaps) return;
+  setBlock(x, y, z, HOTBAR[selectedSlot]);
+  rebuildWorld();
 }
-
-function updatePointer(event) {
-  const rect = canvas.getBoundingClientRect();
-  pointer.x = (event.clientX - rect.left) / rect.width * VIEW_W;
-  pointer.y = (event.clientY - rect.top) / rect.height * VIEW_H;
-  pointer.inside = pointer.x >= 0 && pointer.y >= 0 && pointer.x <= VIEW_W && pointer.y <= VIEW_H;
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add("visible");
+  toastTimer = 1.4;
 }
-
-canvas.addEventListener("pointermove", updatePointer);
-canvas.addEventListener("pointerleave", () => { pointer.inside = false; });
-canvas.addEventListener("pointerdown", event => {
-  updatePointer(event);
-  const tile = screenToTile(event);
-  if (event.button === 0) mineAt(tile.x, tile.y);
-  if (event.button === 2) placeAt(tile.x, tile.y);
-});
-canvas.addEventListener("contextmenu", event => event.preventDefault());
-
-// Ask mobile browsers for fullscreen + landscape lock from an explicit user gesture.
-// Browsers that do not support orientation locking will still show the rotate-device prompt.
-const landscapeButton = document.querySelector("#landscape-button");
-const landscapeNote = document.querySelector("#landscape-note");
-landscapeButton.addEventListener("click", async () => {
-  try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      await document.documentElement.requestFullscreen();
-    }
-    if (screen.orientation?.lock) {
-      await screen.orientation.lock("landscape");
-      landscapeNote.textContent = "Landscape mode enabled.";
-    } else {
-      landscapeNote.textContent = "Please rotate your device sideways to continue.";
-    }
-  } catch {
-    landscapeNote.textContent = "Please rotate your device sideways. Automatic locking isn't supported here.";
-  }
-});
-
-window.addEventListener("keydown", event => {
-  const key = event.key.toLowerCase();
-  if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) event.preventDefault();
-  keys.add(key);
-  if (["1", "2", "3", "4"].includes(key)) selectSlot(Number(key) - 1);
-});
-window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
-window.addEventListener("blur", () => keys.clear());
-
 function selectSlot(index) {
   selectedSlot = index;
   document.querySelectorAll(".slot").forEach((slot, i) => slot.classList.toggle("selected", i === index));
   selectedName.textContent = BLOCKS[HOTBAR[index]].name + " block";
 }
-
-document.querySelectorAll(".slot").forEach(slot => {
-  slot.addEventListener("click", () => selectSlot(Number(slot.dataset.slot)));
+function saveWorld() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      blocks: [...blocks.entries()],
+      player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
+      dayTime
+    }));
+    saveStatus.textContent = "Saved just now";
+    showToast("World saved on this device");
+  } catch {
+    saveStatus.textContent = "Save unavailable";
+    showToast("Could not save this world");
+  }
+}
+function loadWorld() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!Array.isArray(data?.blocks)) return false;
+    blocks.clear();
+    for (const [k, id] of data.blocks) if (BLOCKS[id]?.solid) blocks.set(k, id);
+    if (data.player) Object.assign(player, data.player);
+    dayTime = Number.isFinite(data.dayTime) ? data.dayTime : .18;
+    rebuildWorld();
+    saveStatus.textContent = "World loaded";
+    return true;
+  } catch { return false; }
+}
+function requestLook() {
+  if (matchMedia("(pointer: fine)").matches && canvas.requestPointerLock) canvas.requestPointerLock();
+  hasLooked = true;
+  playHint.style.display = "none";
+}
+canvas.addEventListener("click", () => {
+  if (matchMedia("(pointer: fine)").matches) requestLook();
 });
-
-function bindHoldButton(button, action) {
+document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement === canvas) playHint.style.display = "none";
+  else if (matchMedia("(pointer: fine)").matches) playHint.style.display = "block";
+});
+document.addEventListener("mousemove", event => {
+  if (document.pointerLockElement !== canvas) return;
+  player.yaw -= event.movementX * .0022;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - event.movementY * .0022, -1.48, 1.48);
+});
+canvas.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch") return;
+  lastTouchLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", event => {
+  if (!lastTouchLook || event.pointerId !== lastTouchLook.id) return;
+  const dx = event.clientX - lastTouchLook.x, dy = event.clientY - lastTouchLook.y;
+  player.yaw -= dx * .006;
+  player.pitch = THREE.MathUtils.clamp(player.pitch - dy * .006, -1.48, 1.48);
+  lastTouchLook.x = event.clientX;
+  lastTouchLook.y = event.clientY;
+});
+canvas.addEventListener("pointerup", event => { if (lastTouchLook?.id === event.pointerId) lastTouchLook = null; });
+canvas.addEventListener("pointercancel", () => { lastTouchLook = null; });
+canvas.addEventListener("contextmenu", event => event.preventDefault());
+canvas.addEventListener("mousedown", event => {
+  if (event.button === 0 && document.pointerLockElement === canvas) mineBlock();
+  if (event.button === 2) placeBlock();
+});
+window.addEventListener("keydown", event => {
+  const k = event.key.toLowerCase();
+  if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) event.preventDefault();
+  held.add(k);
+  if (["1", "2", "3", "4"].includes(k)) selectSlot(Number(k) - 1);
+  if (k === "escape") playHint.style.display = "block";
+});
+window.addEventListener("keyup", event => held.delete(event.key.toLowerCase()));
+window.addEventListener("blur", () => held.clear());
+document.querySelectorAll(".slot").forEach(slot => slot.addEventListener("click", () => selectSlot(Number(slot.dataset.slot))));
+function bindHold(button, action) {
   const start = event => { event.preventDefault(); touch[action] = true; };
   const stop = event => { event.preventDefault(); touch[action] = false; };
   button.addEventListener("pointerdown", start);
@@ -399,92 +332,38 @@ function bindHoldButton(button, action) {
   button.addEventListener("pointercancel", stop);
   button.addEventListener("pointerleave", stop);
 }
-document.querySelectorAll("[data-hold]").forEach(button => bindHoldButton(button, button.dataset.hold));
-document.querySelector("#mobile-mine").addEventListener("click", () => {
-  const tx = Math.floor((player.x + player.w / 2 + player.facing * TILE * 1.5) / TILE);
-  const ty = Math.floor((player.y + player.h / 2) / TILE);
-  mineAt(tx, ty);
-});
-document.querySelector("#mobile-place").addEventListener("click", () => {
-  const tx = Math.floor((player.x + player.w / 2 + player.facing * TILE * 1.5) / TILE);
-  const ty = Math.floor((player.y + player.h / 2) / TILE);
-  placeAt(tx, ty);
-});
-
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add("visible");
-  toastTimer = 1.4;
-}
-
-function saveWorld() {
-  try {
-    const data = {
-      world,
-      player: { x: player.x, y: player.y },
-      dayTime
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-    dirty = false;
-    saveStatus.textContent = "Saved just now";
-    showToast("World saved on this device");
-  } catch (error) {
-    saveStatus.textContent = "Save unavailable";
-    showToast("Could not save this world");
-  }
-}
-
-function loadWorld() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data.world) || data.world.length !== WORLD_H ||
-        !data.world.every(row => Array.isArray(row) && row.length === WORLD_W)) return false;
-    world = data.world;
-    if (data.player) {
-      player.x = Number(data.player.x) || 8 * TILE;
-      player.y = Number(data.player.y) || 10 * TILE;
-    }
-    dayTime = Number.isFinite(data.dayTime) ? data.dayTime : .18;
-    dirty = false;
-    saveStatus.textContent = "World loaded";
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+document.querySelectorAll("[data-hold]").forEach(button => bindHold(button, button.dataset.hold));
+document.querySelector("#mobile-mine").addEventListener("click", mineBlock);
+document.querySelector("#mobile-place").addEventListener("click", placeBlock);
 document.querySelector("#save-button").addEventListener("click", saveWorld);
 document.querySelector("#reset-button").addEventListener("click", () => {
-  if (!window.confirm("Start a fresh Pixelwild world? Your current saved world will stay until you save this new one.")) return;
+  if (!confirm("Start a fresh Pixelwild world? Your current saved world will stay until you save this new one.")) return;
   generateWorld();
   saveStatus.textContent = "New world";
   showToast("A new world awaits!");
 });
-
-function update(dt) {
-  movePlayer(dt);
-  updateCamera();
-  // Minecraft-style clock: 20 ticks per real second, 24,000 ticks per full day.
-  dayTime = (dayTime + (dt * 20) / 24000) % 1;
-  mineCooldown = Math.max(0, mineCooldown - dt);
-  if (toastTimer > 0) {
-    toastTimer -= dt;
-    if (toastTimer <= 0) toast.classList.remove("visible");
+document.querySelector("#landscape-button").addEventListener("click", async () => {
+  const note = document.querySelector("#landscape-note");
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    if (screen.orientation?.lock) {
+      await screen.orientation.lock("landscape");
+      note.textContent = "Landscape mode enabled.";
+    } else note.textContent = "Please rotate your device sideways to continue.";
+  } catch {
+    note.textContent = "Please rotate your device sideways. Automatic locking isn't supported here.";
   }
-  const hour = Math.floor(dayTime * 24);
-  timeLabel.textContent = hour < 6 || hour > 19 ? "Night" : hour < 11 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
-}
-
+});
 function frame(timestamp) {
-  const dt = Math.min((timestamp - lastFrame) / 1000 || 0, 1 / 30);
+  const dt = Math.min((timestamp - lastFrame) / 1000 || 0, .05);
   lastFrame = timestamp;
-  update(dt);
-  render();
+  updatePlayer(dt);
+  updateDayNight(dt);
+  if (toastTimer > 0 && (toastTimer -= dt) <= 0) toast.classList.remove("visible");
+  renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-
 if (!loadWorld()) generateWorld();
-updateCamera();
+resize();
+updatePlayer(0);
 requestAnimationFrame(frame);
