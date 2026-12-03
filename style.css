@@ -1,0 +1,73 @@
+:root {
+  color-scheme: dark;
+  --ink: #eaf2e8;
+  --muted: #a6b5a5;
+  --panel: #1b2b22;
+  --panel-light: #26392d;
+  --line: rgba(226, 242, 220, .12);
+  --lime: #b6df83;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% -10%, #314c38 0, #1b2d24 48%, #111d18 100%);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+button { font: inherit; }
+.app { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 22px 0 28px; }
+.topbar, .top-actions, .brand, .game-heading, .world-info, .game-footer, .help-row { display: flex; align-items: center; }
+.topbar, .game-heading, .game-footer, .help-row { justify-content: space-between; }
+.brand { gap: 10px; color: #f0f6ec; text-decoration: none; font-size: 13px; font-weight: 900; letter-spacing: .16em; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #203021; background: var(--lime); font-size: 18px; letter-spacing: 0; }
+.top-actions { gap: 9px; }
+.save-status { color: var(--muted); font-size: 12px; margin-right: 5px; }
+.ui-button { border: 1px solid rgba(220,240,210,.2); border-radius: 9px; padding: 9px 13px; color: #172319; background: var(--lime); font-weight: 750; font-size: 12px; cursor: pointer; }
+.ui-button.subtle { color: var(--ink); background: rgba(255,255,255,.06); }
+.ui-button:hover { filter: brightness(1.08); }
+.game-shell { margin-top: 30px; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: rgba(20,34,26,.82); box-shadow: 0 24px 70px rgba(0,0,0,.25); }
+.game-heading { padding: 0 2px 17px; }
+.eyebrow { margin: 0 0 5px; color: var(--lime); font-size: 9px; font-weight: 850; letter-spacing: .2em; }
+h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); letter-spacing: -.04em; }
+.world-info { gap: 8px; color: #d6e6cf; font-size: 12px; }
+.sun-icon { color: #f4d47d; font-size: 20px; }
+.canvas-wrap { position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 11px; background: #87c8dc; }
+canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+.game-footer { gap: 15px; padding: 14px 2px 0; }
+.hotbar { display: flex; gap: 7px; }
+.slot { position: relative; display: grid; place-items: center; width: 49px; height: 49px; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; background: #26382c; color: white; cursor: pointer; }
+.slot.selected { border: 2px solid var(--lime); background: #354b37; box-shadow: 0 0 0 2px rgba(182,223,131,.12); }
+.slot b { position: absolute; top: 3px; left: 5px; color: #dce8d8; font-size: 9px; }
+.slot small { position: absolute; right: 5px; bottom: 2px; color: #dce8d8; font-size: 11px; }
+.block-icon { display: block; width: 20px; height: 20px; border: 2px solid rgba(0,0,0,.18); image-rendering: pixelated; }
+.block-icon.grass { background: linear-gradient(#78bd58 0 28%, #91633e 28%); }
+.block-icon.dirt { background: #91633e; }
+.block-icon.stone { background: #87918c; }
+.block-icon.wood { background: repeating-linear-gradient(90deg, #a97542 0 5px, #85562f 5px 7px); }
+.selected-name { margin: 0; color: #d2dfce; font-size: 12px; }
+.help-row { flex-wrap: wrap; gap: 8px 20px; padding: 13px 4px 0; color: #aab9a8; font-size: 11px; }
+.help-row p { margin: 0; }
+.help-row span { padding: 0 5px; color: #718774; }
+kbd { padding: 3px 5px; border: 1px solid rgba(255,255,255,.16); border-radius: 4px; color: #e4eee0; background: rgba(255,255,255,.06); font: inherit; font-size: 9px; }
+.toast { position: absolute; top: 14px; left: 50%; transform: translate(-50%, -8px); padding: 8px 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; color: white; background: rgba(22,39,29,.88); font-size: 12px; opacity: 0; pointer-events: none; transition: .2s; }
+.toast.visible { transform: translate(-50%, 0); opacity: 1; }
+.mobile-controls { display: none; }
+@media (max-width: 650px) {
+  .app { width: min(100% - 20px, 1120px); padding-top: 13px; }
+  .topbar { align-items: flex-start; gap: 10px; }
+  .top-actions { gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .save-status { display: none; }
+  .ui-button { padding: 8px 9px; font-size: 10px; }
+  .game-shell { margin-top: 18px; padding: 11px; border-radius: 13px; }
+  .game-heading { padding-bottom: 11px; }
+  .eyebrow { font-size: 8px; }
+  .world-info { font-size: 10px; }
+  .game-footer { align-items: flex-start; flex-direction: column; gap: 8px; padding-top: 10px; }
+  .slot { width: 43px; height: 43px; }
+  .selected-name { font-size: 10px; }
+  .help-row { font-size: 9px; }
+  .mobile-controls { position: absolute; right: 10px; bottom: 10px; left: 10px; display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
+  .move-controls, .action-controls { display: flex; gap: 6px; pointer-events: auto; }
+  .touch-button { min-width: 39px; min-height: 39px; padding: 5px; border: 1px solid rgba(255,255,255,.35); border-radius: 9px; color: white; background: rgba(20,39,28,.72); font-size: 10px; font-weight: 800; touch-action: none; }
+}
