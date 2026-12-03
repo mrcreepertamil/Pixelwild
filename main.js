@@ -352,6 +352,26 @@ canvas.addEventListener("pointerdown", event => {
 });
 canvas.addEventListener("contextmenu", event => event.preventDefault());
 
+// Ask mobile browsers for fullscreen + landscape lock from an explicit user gesture.
+// Browsers that do not support orientation locking will still show the rotate-device prompt.
+const landscapeButton = document.querySelector("#landscape-button");
+const landscapeNote = document.querySelector("#landscape-note");
+landscapeButton.addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+    if (screen.orientation?.lock) {
+      await screen.orientation.lock("landscape");
+      landscapeNote.textContent = "Landscape mode enabled.";
+    } else {
+      landscapeNote.textContent = "Please rotate your device sideways to continue.";
+    }
+  } catch {
+    landscapeNote.textContent = "Please rotate your device sideways. Automatic locking isn't supported here.";
+  }
+});
+
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
   if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) event.preventDefault();
