@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17251e">
+  <meta name="description" content="Pixelwild — a tiny 2D sandbox adventure.">
+  <title>Pixelwild</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Pixelwild home"><span class="brand-mark">P</span> PIXELWILD</a>
+      <div class="top-actions">
+        <span class="save-status" id="save-status" aria-live="polite">New world</span>
+        <button class="ui-button" id="save-button" type="button">Save world</button>
+        <button class="ui-button subtle" id="reset-button" type="button">New world</button>
+      </div>
+    </header>
+
+    <section class="game-shell" aria-label="Pixelwild game">
+      <div class="game-heading">
+        <div>
+          <p class="eyebrow">A LITTLE WORLD TO EXPLORE</p>
+          <h1>Make yourself at home.</h1>
+        </div>
+        <div class="world-info"><span class="sun-icon">☀</span><span id="time-label">Morning</span></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="game" width="960" height="540" aria-label="Pixelwild game world"></canvas>
+        <div class="toast" id="toast" role="status"></div>
+        <div class="mobile-controls" aria-label="Touch controls">
+          <div class="move-controls">
+            <button class="touch-button" data-hold="left" aria-label="Move left">◀</button>
+            <button class="touch-button" data-hold="right" aria-label="Move right">▶</button>
+          </div>
+          <div class="action-controls">
+            <button class="touch-button" data-hold="jump" aria-label="Jump">JUMP</button>
+            <button class="touch-button" id="mobile-mine" aria-label="Break block">MINE</button>
+            <button class="touch-button" id="mobile-place" aria-label="Place block">PLACE</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-footer">
+        <div class="hotbar" id="hotbar" aria-label="Inventory hotbar">
+          <button class="slot selected" data-slot="0" aria-label="Grass blocks"><span class="block-icon grass"></span><b>1</b><small>∞</small></button>
+          <button class="slot" data-slot="1" aria-label="Dirt blocks"><span class="block-icon dirt"></span><b>2</b><small>∞</small></button>
+          <button class="slot" data-slot="2" aria-label="Stone blocks"><span class="block-icon stone"></span><b>3</b><small>∞</small></button>
+          <button class="slot" data-slot="3" aria-label="Wood blocks"><span class="block-icon wood"></span><b>4</b><small>∞</small></button>
+        </div>
+        <p class="selected-name" id="selected-name">Grass block</p>
+      </div>
+    </section>
+
+    <footer class="help-row">
+      <p><kbd>A</kbd> <kbd>D</kbd> move <span>·</span> <kbd>SPACE</kbd> jump <span>·</span> <kbd>1–4</kbd> select block</p>
+      <p><span class="mouse-icon">▣</span> Left-click mine <span>·</span> Right-click place</p>
+    </footer>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
