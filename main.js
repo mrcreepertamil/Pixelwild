@@ -343,14 +343,39 @@ document.querySelector("#reset-button").addEventListener("click", () => {
   saveStatus.textContent = "New world";
   showToast("A new world awaits!");
 });
+async function enterGameFullscreen() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+    if (screen.orientation?.lock) await screen.orientation.lock("landscape");
+    return true;
+  } catch {
+    return false;
+  }
+}
+const fullscreenButton = document.querySelector("#game-fullscreen");
+fullscreenButton.addEventListener("click", async () => {
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch {}
+  } else {
+    const entered = await enterGameFullscreen();
+    if (!entered) showToast("Rotate your device and use browser fullscreen if available");
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  fullscreenButton.textContent = document.fullscreenElement ? "×" : "⛶";
+  fullscreenButton.setAttribute("aria-label", document.fullscreenElement ? "Exit fullscreen" : "Enter fullscreen");
+  requestAnimationFrame(resize);
+});
 document.querySelector("#landscape-button").addEventListener("click", async () => {
   const note = document.querySelector("#landscape-note");
   try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-    if (screen.orientation?.lock) {
-      await screen.orientation.lock("landscape");
+    if (await enterGameFullscreen()) {
+      if (screen.orientation?.lock) {
       note.textContent = "Landscape mode enabled.";
-    } else note.textContent = "Please rotate your device sideways to continue.";
+      } else note.textContent = "Please rotate your device sideways to continue.";
+    } else note.textContent = "Please rotate your device sideways. Fullscreen is not supported here.";
   } catch {
     note.textContent = "Please rotate your device sideways. Automatic locking isn't supported here.";
   }
