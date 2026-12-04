@@ -1,4 +1,5 @@
 // Pixelwild native gameplay core. Compiled to WebAssembly for the browser.
+// Seeded chunk generation supports an unbounded X/Z world with a fixed bedrock floor.
 #include <cmath>
 #include <algorithm>
 
