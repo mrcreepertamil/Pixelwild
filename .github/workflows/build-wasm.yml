@@ -1,0 +1,37 @@
+name: Build Pixelwild C++ WebAssembly engine
+on:
+  push:
+    branches: [main]
+    paths:
+      - "engine/**"
+      - ".github/workflows/build-wasm.yml"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Compile C++ engine to WebAssembly
+        run: |
+          mkdir -p build
+          emcc engine/pixelwild_core.cpp -O3 \
+            -s MODULARIZE=1 \
+            -s EXPORT_ES6=1 \
+            -s ENVIRONMENT=web \
+            -s ALLOW_MEMORY_GROWTH=1 \
+            -s EXPORTED_FUNCTIONS='["_pw_hash","_pw_terrain_height","_pw_move_x","_pw_move_z","_pw_vertical_velocity","_pw_tick_day"]' \
+            -o build/pixelwild_core.js
+      - name: Commit generated WebAssembly files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build/pixelwild_core.js build/pixelwild_core.wasm
+          if ! git diff --cached --quiet; then
+            git commit -m "Build Pixelwild C++ WebAssembly engine"
+            git push origin main
+          fi
