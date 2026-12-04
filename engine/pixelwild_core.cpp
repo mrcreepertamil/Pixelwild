@@ -1,3 +1,4 @@
+// Pixelwild native gameplay core. Compiled to WebAssembly for the browser.
 #include <cmath>
 #include <algorithm>
 
