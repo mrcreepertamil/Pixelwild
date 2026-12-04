@@ -13,7 +13,7 @@ let wasmCore = null;
 try { const createCore = (await import("./build/pixelwild_core.js")).default; wasmCore = await createCore(); } catch (error) { console.warn("C++ WebAssembly engine not built yet; using compatibility mode.", error); }
 const SAVE_KEY = "pixelwild-3d-world-v1";
 const SETTINGS_KEY = "pixelwild-world-settings-v1";
-const defaultWorldSettings = { name: "My World", seed: "PIXELWILD", renderDistance: 1, treeDensity: 1, dayNight: true };
+const defaultWorldSettings = { name: "My World", seed: "", renderDistance: 1, treeDensity: 1, dayNight: true };
 const CHUNK_SIZE = 16;
 const loadedChunks = new Set();
 let visibleChunkX = 0, visibleChunkZ = 0;
@@ -474,6 +474,8 @@ let hasLoadedWorld = false;
 function showMenu(id) {
   const wasPlaying = !gamePaused;
   gamePaused = true;
+  held.clear();
+  for (const action of Object.keys(touch)) touch[action] = false;
   if (wasPlaying && ["pause-menu", "world-menu", "main-menu"].includes(id)) saveWorld();
   if (document.pointerLockElement) document.exitPointerLock();
   menuScreens.forEach(screen => screen.classList.toggle("active", screen.id === id));
@@ -505,7 +507,7 @@ function readWorldOptions() {
 }
 function writeWorldOptions(settings = worldSettings) {
   document.querySelector("#option-world-name").value = settings.name ?? "My World";
-  document.querySelector("#option-world-seed").value = settings.seed ?? "PIXELWILD";
+  document.querySelector("#option-world-seed").value = settings.seed ?? "";
   document.querySelector("#option-render-distance").value = String(settings.renderDistance ?? 1);
   document.querySelector("#option-tree-density").value = String(settings.treeDensity ?? 1);
   document.querySelector("#option-day-night").checked = settings.dayNight !== false;
