@@ -566,6 +566,7 @@ document.querySelector("#options-save").addEventListener("click", () => {
   } catch {}
   worldSettings = nextSettings;
   ensureChunksAroundPlayer();
+  rebuildWorld();
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(worldSettings));
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
