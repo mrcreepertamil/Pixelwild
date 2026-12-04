@@ -166,12 +166,12 @@ function collidesAt(x, feetY, z) {
   return false;
 }
 function updatePlayer(dt) {
-  const forward = (held.has("w") || held.has("arrowup") || touch.back ? 1 : 0) - (held.has("s") || held.has("arrowdown") || touch.forward ? 1 : 0);
+  const forward = (held.has("w") || held.has("arrowup") || touch.forward ? 1 : 0) - (held.has("s") || held.has("arrowdown") || touch.back ? 1 : 0);
   const strafe = (held.has("d") || held.has("arrowright") || touch.right ? 1 : 0) - (held.has("a") || held.has("arrowleft") || touch.left ? 1 : 0);
   const speed = held.has("shift") ? 7.2 : 5.2;
   const length = Math.hypot(forward, strafe) || 1;
-  const dx = (Math.sin(player.yaw) * forward + Math.cos(player.yaw) * strafe) * speed * dt / length;
-  const dz = (-Math.cos(player.yaw) * forward + Math.sin(player.yaw) * strafe) * speed * dt / length;
+  const dx = (-Math.sin(player.yaw) * forward + Math.cos(player.yaw) * strafe) * speed * dt / length;
+  const dz = (-Math.cos(player.yaw) * forward - Math.sin(player.yaw) * strafe) * speed * dt / length;
   if (!collidesAt(player.x + dx, player.y, player.z)) player.x += dx;
   if (!collidesAt(player.x, player.y, player.z + dz)) player.z += dz;
 
