@@ -8,7 +8,17 @@ const timeLabel = document.querySelector("#time-label");
 const selectedName = document.querySelector("#selected-name");
 const playHint = document.querySelector("#play-hint");
 
-const engineConfig = await fetch("./data/game.json").then(r => { if (!r.ok) throw new Error("JSON config unavailable"); return r.json(); }).catch(() => null);\nlet wasmCore = null;\ntry { const createCore = (await import("./build/pixelwild_core.js")).default; wasmCore = await createCore(); } catch (error) { console.warn("C++ WebAssembly engine not built yet; using compatibility mode.", error); }\nconst WORLD_SIZE = engineConfig?.world?.size ?? 48;\nconst WORLD_DEPTH = engineConfig?.world?.depth ?? 24;\nconst SAVE_KEY = "pixelwild-3d-world-v1";\nconst DAY_TICKS = engineConfig?.time?.ticksPerDay ?? 24000;\nconst TICKS_PER_SECOND = engineConfig?.time?.ticksPerSecond ?? 20;\nconst fallbackBlocks = { 0: { name: "Air", solid: false, color: 0x000000 }, 1: { name: "Grass", solid: true, color: 0x79b84f }, 2: { name: "Dirt", solid: true, color: 0x93613d }, 3: { name: "Stone", solid: true, color: 0x828d88 }, 4: { name: "Wood", solid: true, color: 0xa87543 }, 5: { name: "Leaves", solid: true, color: 0x4f9149 } };\nconst BLOCKS = Object.fromEntries(Object.entries(engineConfig?.blocks ?? fallbackBlocks).map(([id, b]) => [id, { ...b, color: typeof b.color === "string" ? Number.parseInt(b.color.replace("#", ""), 16) : b.color }]));\nconst HOTBAR = engineConfig?.hotbar ?? [1, 2, 3, 4];
+const engineConfig = await fetch("./data/game.json").then(r => { if (!r.ok) throw new Error("JSON config unavailable"); return r.json(); }).catch(() => null);
+let wasmCore = null;
+try { const createCore = (await import("./build/pixelwild_core.js")).default; wasmCore = await createCore(); } catch (error) { console.warn("C++ WebAssembly engine not built yet; using compatibility mode.", error); }
+const WORLD_SIZE = engineConfig?.world?.size ?? 48;
+const WORLD_DEPTH = engineConfig?.world?.depth ?? 24;
+const SAVE_KEY = "pixelwild-3d-world-v1";
+const DAY_TICKS = engineConfig?.time?.ticksPerDay ?? 24000;
+const TICKS_PER_SECOND = engineConfig?.time?.ticksPerSecond ?? 20;
+const fallbackBlocks = { 0: { name: "Air", solid: false, color: 0x000000 }, 1: { name: "Grass", solid: true, color: 0x79b84f }, 2: { name: "Dirt", solid: true, color: 0x93613d }, 3: { name: "Stone", solid: true, color: 0x828d88 }, 4: { name: "Wood", solid: true, color: 0xa87543 }, 5: { name: "Leaves", solid: true, color: 0x4f9149 } };
+const BLOCKS = Object.fromEntries(Object.entries(engineConfig?.blocks ?? fallbackBlocks).map(([id, b]) => [id, { ...b, color: typeof b.color === "string" ? Number.parseInt(b.color.replace("#", ""), 16) : b.color }]));
+const HOTBAR = engineConfig?.hotbar ?? [1, 2, 3, 4];
 const held = new Set();
 const touch = { left: false, right: false, forward: false, back: false, jump: false, flyUp: false, flyDown: false };
 let flying = false;
@@ -63,10 +73,12 @@ let hasLooked = false;
 function key(x, y, z) { return x + "," + y + "," + z; }
 function parseKey(k) { return k.split(",").map(Number); }
 function hash(x, z) {
+  if (wasmCore) return wasmCore._pw_hash(x, z);
   const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return n - Math.floor(n);
 }
 function terrainHeight(x, z) {
+  if (wasmCore) return wasmCore._pw_terrain_height(x, z);
   return Math.max(3, Math.min(10, Math.floor(6 + Math.sin(x * .22) * 1.4 + Math.cos(z * .19) * 1.3 + (hash(x, z) - .5) * 2)));
 }
 function setBlock(x, y, z, id) {
@@ -157,23 +169,24 @@ function updatePlayer(dt) {
   const forward = (held.has("w") || held.has("arrowup") || touch.forward ? 1 : 0) - (held.has("s") || held.has("arrowdown") || touch.back ? 1 : 0);
   const strafe = (held.has("d") || held.has("arrowright") || touch.right ? 1 : 0) - (held.has("a") || held.has("arrowleft") || touch.left ? 1 : 0);
   const speed = held.has("shift") ? 7.2 : 5.2;
-  const length = Math.hypot(forward, strafe) || 1;
-  const dx = (-Math.sin(player.yaw) * forward + Math.cos(player.yaw) * strafe) * speed * dt / length;
-  const dz = (-Math.cos(player.yaw) * forward - Math.sin(player.yaw) * strafe) * speed * dt / length;
+  const dx = wasmCore ? wasmCore._pw_move_x(player.yaw, forward, strafe, speed, dt) : (-Math.sin(player.yaw) * forward + Math.cos(player.yaw) * strafe) * speed * dt / (Math.hypot(forward, strafe) || 1);
+  const dz = wasmCore ? wasmCore._pw_move_z(player.yaw, forward, strafe, speed, dt) : (-Math.cos(player.yaw) * forward - Math.sin(player.yaw) * strafe) * speed * dt / (Math.hypot(forward, strafe) || 1);
   if (!collidesAt(player.x + dx, player.y, player.z)) player.x += dx;
   if (!collidesAt(player.x, player.y, player.z + dz)) player.z += dz;
 
   if (flying) {
     const rise = (held.has(" ") || touch.jump || touch.flyUp ? 1 : 0) - (held.has("control") || touch.flyDown ? 1 : 0);
-    player.vy = rise * 5.2;
+    player.vy = wasmCore ? wasmCore._pw_vertical_velocity(player.vy, 0, 0, 1, rise, dt) : rise * 5.2;
     player.y += player.vy * dt;
     player.grounded = false;
   } else {
-    if ((held.has(" ") || touch.jump) && player.grounded) {
-      player.vy = 8.2;
-      player.grounded = false;
+    const jump = (held.has(" ") || touch.jump) ? 1 : 0;
+    if (wasmCore) player.vy = wasmCore._pw_vertical_velocity(player.vy, player.grounded ? 1 : 0, jump, 0, 0, dt);
+    else {
+      if (jump && player.grounded) player.vy = 8.2;
+      player.vy -= 22 * dt;
     }
-    player.vy -= 22 * dt;
+    if (jump && player.grounded) player.grounded = false;
     const nextY = player.y + player.vy * dt;
   if (!collidesAt(player.x, nextY, player.z)) {
     player.y = nextY;
