@@ -92,20 +92,32 @@ function getBlock(x, y, z) {
 }
 function generateWorld() {
   blocks.clear();
-  for (let x = 0; x < WORLD_SIZE; x++) {
-    for (let z = 0; z < WORLD_SIZE; z++) {
-      const top = terrainHeight(x, z);
-      for (let y = 0; y < top; y++) setBlock(x, y, z, y === top - 1 ? 1 : y >= top - 4 ? 2 : 3);
+  const gen = engineConfig?.world?.generation ?? { treeMargin: 3, treeChance: 0.015, treeTrunkHeight: 4, leafMin: 2, leafMax: 5, treeSafeRadius: 7 };
+  if (wasmCore) {
+    for (let x = 0; x < WORLD_SIZE; x++) {
+      for (let z = 0; z < WORLD_SIZE; z++) {
+        for (let y = 0; y < WORLD_DEPTH; y++) {
+          const id = wasmCore._pw_generated_block(x, y, z, WORLD_SIZE, WORLD_DEPTH, gen.treeMargin, gen.treeChance, gen.treeTrunkHeight, gen.leafMin, gen.leafMax, gen.treeSafeRadius);
+          if (id !== 0) setBlock(x, y, z, id);
+        }
+      }
     }
-  }
-  for (let x = 3; x < WORLD_SIZE - 3; x++) {
-    for (let z = 3; z < WORLD_SIZE - 3; z++) {
-      if (hash(x * 7, z * 11) > .985 && Math.hypot(x - WORLD_SIZE / 2, z - WORLD_SIZE / 2) > 7) {
-        const ground = terrainHeight(x, z);
-        for (let y = ground; y < ground + 4; y++) setBlock(x, y, z, 4);
-        for (let dy = 2; dy <= 5; dy++) {
-          for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
-            if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - 3) < 5 && getBlock(x + dx, ground + dy, z + dz) === 0) setBlock(x + dx, ground + dy, z + dz, 5);
+  } else {
+    for (let x = 0; x < WORLD_SIZE; x++) {
+      for (let z = 0; z < WORLD_SIZE; z++) {
+        const top = terrainHeight(x, z);
+        for (let y = 0; y < top; y++) setBlock(x, y, z, y === top - 1 ? 1 : y >= top - 4 ? 2 : 3);
+      }
+    }
+    for (let x = gen.treeMargin; x < WORLD_SIZE - gen.treeMargin; x++) {
+      for (let z = gen.treeMargin; z < WORLD_SIZE - gen.treeMargin; z++) {
+        if (hash(x * 7, z * 11) > 1 - gen.treeChance && Math.hypot(x - WORLD_SIZE / 2, z - WORLD_SIZE / 2) > gen.treeSafeRadius) {
+          const ground = terrainHeight(x, z);
+          for (let y = ground; y < ground + gen.treeTrunkHeight; y++) setBlock(x, y, z, 4);
+          for (let dy = gen.leafMin; dy <= gen.leafMax; dy++) {
+            for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+              if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - 3) < 5 && getBlock(x + dx, ground + dy, z + dz) === 0) setBlock(x + dx, ground + dy, z + dz, 5);
+            }
           }
         }
       }
