@@ -403,6 +403,7 @@ function showMenu(id) {
   }
 }
 function enterGame() {
+  gamePaused = false;
   menuScreens.forEach(screen => screen.classList.remove("active"));
   hasLoadedWorld = true;
   resize();
