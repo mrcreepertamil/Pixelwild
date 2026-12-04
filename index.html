@@ -1,143 +1,54 @@
 <!doctype html>
-<!-- Pixelwild static game entry point; served by Cloudflare Pages. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#17251e">
-  <meta name="description" content="Pixelwild — a first-person 3D voxel sandbox adventure.">
-  <title>Pixelwild</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101610">
+  <meta name="description" content="Pixelwild Player — your home for playable worlds and web games.">
+  <title>Pixelwild Player</title>
+  <link rel="stylesheet" href="player.css">
 </head>
 <body>
-  <main class="app">
-    <header class="topbar">
-      <a class="brand" href="./" aria-label="Pixelwild home"><span class="brand-mark">P</span> PIXELWILD</a>
-      <div class="top-actions">
-        <span class="save-status" id="save-status" aria-live="polite">New world</span>
-        <button class="ui-button" id="save-button" type="button">Save world</button>
-        <button class="ui-button subtle" id="reset-button" type="button">New world</button>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="logo" href="./"><span class="logo-mark">P</span><span>PIXELWILD<small>PLAYER</small></span></a>
+      <nav class="nav">
+        <button class="nav-item active" data-view="library"><span>▦</span> Game Library</button>
+        <button class="nav-item" data-view="recent"><span>◷</span> Recently Played</button>
+      </nav>
+      <div class="side-bottom">
+        <div class="side-note"><span class="status-dot"></span> PLAYER READY</div>
+        <span class="version">PIXELWILD PLAYER · 1.0</span>
       </div>
-    </header>
-
-    <section class="game-shell" aria-label="Pixelwild game">
-      <div class="game-heading">
-        <div>
-          <p class="eyebrow">A 3D WORLD TO EXPLORE</p>
-          <h1>Welcome to Pixelwild.</h1>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><p class="kicker">YOUR GAMES. ONE PLACE.</p><h1 id="page-title">Game Library</h1></div>
+        <div class="top-actions">
+          <label class="import-button" for="game-file">＋ Import HTML game</label>
+          <input id="game-file" type="file" accept=".html,.htm,text/html" hidden>
         </div>
-        <div class="world-info"><span class="sun-icon">◐</span><span id="time-label">Morning</span></div>
-      </div>
-
-      <div class="canvas-wrap">
-        <canvas id="game" aria-label="Pixelwild first-person 3D world"></canvas>
-        <div class="crosshair" aria-hidden="true"></div>
-        <button class="game-menu-button" id="game-menu" type="button" aria-label="Open world menu">☰</button>\n        <button class="fullscreen-button" id="game-fullscreen" type="button" aria-label="Enter fullscreen">⛶</button>
-        <div class="play-hint" id="play-hint">Click to look around</div>
-        <div class="toast" id="toast" role="status"></div>
-        <div class="mobile-controls" aria-label="Touch controls">
-          <div class="move-controls">
-            <button class="touch-button" data-hold="forward" aria-label="Move forward">▲</button>
-            <div class="move-row">
-              <button class="touch-button" data-hold="left" aria-label="Move left">◀</button>
-              <button class="touch-button" data-hold="back" aria-label="Move backward">▼</button>
-              <button class="touch-button" data-hold="right" aria-label="Move right">▶</button>
-            </div>
-          </div>
-          <div class="action-controls">
-            <button class="touch-button" data-hold="jump" aria-label="Jump / fly up">JUMP / UP</button>
-            <button class="touch-button" data-hold="flyDown" aria-label="Fly down">DOWN</button>
-            <button class="touch-button" id="mobile-fly" aria-label="Toggle flying" aria-pressed="false">FLY</button>
-            <button class="touch-button" id="mobile-mine" aria-label="Break block">MINE</button>
-            <button class="touch-button" id="mobile-place" aria-label="Place block">PLACE</button>
-          </div>
+      </header>
+      <section class="hero">
+        <div class="hero-copy"><span class="pill">FEATURED WORLD</span><h2>Build beyond<br>the ordinary.</h2><p>Drop into a living voxel world. Explore, build, and make it yours.</p><button class="primary-button" id="play-featured">▶ &nbsp; Play Pixelwild</button></div>
+        <div class="hero-art" aria-hidden="true"><div class="sun"></div><div class="mountain m1"></div><div class="mountain m2"></div><div class="ground"></div><div class="hero-cube c1"></div><div class="hero-cube c2"></div><div class="hero-cube c3"></div></div>
+      </section>
+      <section class="library-section">
+        <div class="section-heading"><div><p class="kicker">READY WHEN YOU ARE</p><h2 id="library-heading">Your library</h2></div><span class="count" id="game-count">1 GAME</span></div>
+        <div class="game-grid" id="game-grid">
+          <article class="game-card featured-card"><div class="card-art voxel-art"><span class="art-sun"></span><span class="voxel v-a"></span><span class="voxel v-b"></span><span class="voxel v-c"></span><span class="art-label">PIXELWILD</span></div><div class="card-info"><div><h3>Pixelwild</h3><p>3D voxel sandbox · Built-in</p></div><button class="play-button" data-play="pixelwild" aria-label="Play Pixelwild">▶</button></div></article>
         </div>
-      </div>
-
-      <div class="game-footer">
-        <div class="hotbar" id="hotbar" aria-label="Inventory hotbar">
-          <button class="slot selected" data-slot="0" aria-label="Grass blocks"><span class="block-icon grass"></span><b>1</b><small>∞</small></button>
-          <button class="slot" data-slot="1" aria-label="Dirt blocks"><span class="block-icon dirt"></span><b>2</b><small>∞</small></button>
-          <button class="slot" data-slot="2" aria-label="Stone blocks"><span class="block-icon stone"></span><b>3</b><small>∞</small></button>
-          <button class="slot" data-slot="3" aria-label="Wood blocks"><span class="block-icon wood"></span><b>4</b><small>∞</small></button>
-        </div>
-        <p class="selected-name" id="selected-name">Grass block</p>
-      </div>
-    </section>
-
-    <footer class="help-row">
-      <p><kbd>WASD</kbd> move <span>·</span> <kbd>SPACE</kbd> jump <span>·</span> <kbd>1–4</kbd> select block</p>
-      <p>Mouse: look <span>·</span> Left-click mine <span>·</span> Right-click place</p>
-    </footer>
-  </main>
-
-  <section class="menu-screen active" id="main-menu" role="dialog" aria-modal="true" aria-labelledby="main-menu-title">
-    <div class="menu-panel">
-      <div class="menu-logo"><span class="brand-mark">P</span><span>PIXELWILD</span></div>
-      <p class="eyebrow">A 3D VOXEL SANDBOX</p>
-      <h1 id="main-menu-title">Your world awaits.</h1>
-      <p class="menu-description">Explore, build, and shape a world of your own.</p>
-      <div class="menu-buttons">
-        <button class="menu-button primary" id="menu-continue">Continue</button>
-        <button class="menu-button" id="menu-worlds">World Menu</button>
-        <button class="menu-button" id="menu-new-world">Create New World</button>
-      </div>
-      <p class="menu-footnote" id="main-menu-status">Your worlds are saved locally on this device.</p>
-    </div>
-  </section>
-  <section class="menu-screen" id="world-menu" role="dialog" aria-modal="true" aria-labelledby="world-menu-title">
-    <div class="menu-panel menu-panel-wide">
-      <p class="eyebrow">YOUR SAVED WORLDS</p>
-      <h2 id="world-menu-title">World Menu</h2>
-      <div class="world-list" id="world-list"></div>
-      <div class="menu-buttons menu-buttons-row">
-        <button class="menu-button primary" id="world-create">Create New World</button>
-        <button class="menu-button" id="world-back">Back</button>
-      </div>
-    </div>
-  </section>
-  <section class="menu-screen" id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-menu-title">
-    <div class="menu-panel">
-      <p class="eyebrow">WORLD PAUSED</p>
-      <h2 id="pause-menu-title">Pause Menu</h2>
-      <p class="menu-description">Take a break. Your world is safe here.</p>
-      <div class="menu-buttons">
-        <button class="menu-button primary" id="pause-resume">Resume Game</button>
-        <button class="menu-button" id="pause-save">Save World</button>
-        <button class="menu-button" id="pause-options">World Options</button>
-        <button class="menu-button" id="pause-main-menu">Main Menu</button>
-      </div>
-    </div>
-  </section>
-  <section class="menu-screen" id="world-options" role="dialog" aria-modal="true" aria-labelledby="world-options-title">
-    <div class="menu-panel menu-panel-wide">
-      <p class="eyebrow">CUSTOMIZE YOUR WORLD</p>
-      <h2 id="world-options-title">World Options</h2>
-      <div class="options-grid">
-        <label class="option-field">World name<input id="option-world-name" maxlength="32" value="My World"></label>
-        <label class="option-field">World seed<input id="option-world-seed" maxlength="48" value="" placeholder="Leave blank for a random seed"></label>
-        <label class="option-field">Render distance<select id="option-render-distance"><option value="1">Normal · 3 × 3 chunks</option><option value="2">Far · 5 × 5 chunks</option><option value="3">Very far · 7 × 7 chunks</option></select></label>
-        <label class="option-field option-range">Tree density <span id="tree-density-value">Normal</span><input id="option-tree-density" type="range" min="0" max="3" step="1" value="1"></label>
-        <label class="option-check"><input id="option-day-night" type="checkbox" checked> Day / night cycle</label>
-      </div>
-      <p class="option-note">The seed determines terrain for new worlds. Render distance controls nearby chunks; tree density affects newly generated chunks. Day / night can be changed at any time.</p>
-      <div class="menu-buttons menu-buttons-row">
-        <button class="menu-button primary" id="options-create">Create World</button>
-        <button class="menu-button" id="options-save">Save Options</button>
-        <button class="menu-button" id="options-back">Back</button>
-      </div>
-    </div>
-  </section>
-  <div class="landscape-gate" id="landscape-gate" role="dialog" aria-modal="true" aria-labelledby="landscape-title">
-    <div class="landscape-card">
-      <div class="landscape-icon" aria-hidden="true">↻</div>
-      <p class="eyebrow">PIXELWILD IS BEST IN LANDSCAPE</p>
-      <h2 id="landscape-title">Turn your device sideways</h2>
-      <p>Rotate your phone to play. On supported browsers, the button can also enter fullscreen and lock the screen horizontally.</p>
-      <button class="ui-button" id="landscape-button" type="button">Try landscape mode</button>
-      <p class="landscape-note" id="landscape-note" aria-live="polite">If it doesn't rotate automatically, turn your phone sideways.</p>
-    </div>
+        <div class="empty-state" id="empty-state" hidden><div class="empty-icon">▱</div><h3>No imported games yet</h3><p>Import a self-contained HTML game to add it to your library.</p><label class="import-button" for="game-file">＋ Import your first game</label></div>
+      </section>
+      <footer class="footer"><span>PIXELWILD PLAYER</span><span>Local-first · Your imported games stay on this device</span></footer>
+    </main>
   </div>
-  <script type="module" src="main.js"></script>
+  <section class="player-view" id="player-view" aria-hidden="true">
+    <header class="player-bar"><button class="back-button" id="back-library">← Library</button><div class="playing-title"><span class="live-dot"></span><strong id="playing-name">Pixelwild</strong><small>NOW PLAYING</small></div><div class="player-actions"><button class="icon-button" id="reload-game" title="Reload game">↻</button><button class="icon-button" id="fullscreen-game" title="Fullscreen">⛶</button></div></header>
+    <div class="game-stage"><iframe id="game-frame" title="Game player" allow="fullscreen; gamepad; autoplay; pointer-lock" sandbox="allow-scripts allow-forms allow-pointer-lock allow-downloads"></iframe></div>
+    <div class="player-foot"><span id="player-status">GAME RUNNING</span><span>Esc or Library button to leave player</span></div>
+  </section>
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="player.js"></script>
 </body>
 </html>
