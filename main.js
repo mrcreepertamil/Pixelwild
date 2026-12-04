@@ -28,6 +28,7 @@ const held = new Set();
 const touch = { left: false, right: false, forward: false, back: false, jump: false, flyUp: false, flyDown: false };
 let flying = false;
 const blocks = new Map();
+const blockEdits = new Map();
 const blockMeshes = new Map();
 const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
 const raycaster = new THREE.Raycaster();
@@ -94,10 +95,11 @@ function terrainHeight(x, z) {
   if (wasmCore && wasmCore._pw_seeded_terrain_height) return wasmCore._pw_seeded_terrain_height(x, z, worldSeedNumber);
   return Math.max(4, Math.min(14, Math.floor(8 + Math.sin((x + worldSeedNumber % 97) * .075) * 2.2 + Math.cos((z - worldSeedNumber % 89) * .071) * 2 + (hash(x, z) - .5) * 2)));
 }
-function setBlock(x, y, z, id) {
+function setBlock(x, y, z, id, trackEdit = true) {
   const k = key(x, y, z);
   if (id === 0) blocks.delete(k);
   else blocks.set(k, id);
+  if (trackEdit) blockEdits.set(k, id);
 }
 function getBlock(x, y, z) {
   if (y <= 0) return 6;
@@ -132,9 +134,15 @@ function generateChunk(cx, cz) {
         const id = wasmGenerate
           ? wasmCore._pw_seeded_generated_block(x, y, z, worldSeedNumber, gen.treeChance, gen.treeTrunkHeight, gen.leafMin, gen.leafMax)
           : generatedBlockAt(x, y, z, gen);
-        if (id !== 0) setBlock(x, y, z, id);
+        if (id !== 0) setBlock(x, y, z, id, false);
       }
     }
+  }
+  for (const [editKey, id] of blockEdits) {
+    const [ex, ey, ez] = parseKey(editKey);
+    if (Math.floor(ex / CHUNK_SIZE) !== cx || Math.floor(ez / CHUNK_SIZE) !== cz) continue;
+    if (id === 0) blocks.delete(editKey);
+    else blocks.set(editKey, id);
   }
   loadedChunks.add(cx + "," + cz);
 }
@@ -154,6 +162,7 @@ function ensureChunksAroundPlayer(px = player.x, pz = player.z) {
 }
 function generateWorld() {
   blocks.clear();
+  blockEdits.clear();
   loadedChunks.clear();
   worldSettings.seed = String(worldSettings.seed || "").trim() || Math.random().toString(36).slice(2, 10).toUpperCase();
   worldSeedNumber = seedToNumber(worldSettings.seed);
@@ -314,11 +323,10 @@ function selectSlot(index) {
 function saveWorld() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      blocks: [...blocks.entries()],
+      blockEdits: [...blockEdits.entries()],
       player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
       dayTime,
-      settings: worldSettings,
-      generatedChunks: [...loadedChunks]
+      settings: worldSettings
     }));
     saveStatus.textContent = "Saved just now";
     showToast("World saved on this device");
@@ -330,26 +338,40 @@ function saveWorld() {
 function loadWorld() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!Array.isArray(data?.blocks)) return false;
+    if (!Array.isArray(data?.blockEdits) && !Array.isArray(data?.blocks)) return false;
     worldSettings = { ...defaultWorldSettings, ...(data.settings ?? {}) };
     worldSettings.seed = String(worldSettings.seed || "PIXELWILD");
     worldSeedNumber = seedToNumber(worldSettings.seed);
-    loadedChunks.clear();
-    if (Array.isArray(data.generatedChunks)) data.generatedChunks.forEach(k => loadedChunks.add(k));
-    else if (data.worldSize) {
-      const maxChunk = Math.ceil(Number(data.worldSize) / CHUNK_SIZE);
-      for (let cx = 0; cx < maxChunk; cx++) for (let cz = 0; cz < maxChunk; cz++) loadedChunks.add(cx + "," + cz);
-    }
     blocks.clear();
-    for (const [k, id] of data.blocks) if (BLOCKS[id]?.solid) blocks.set(k, id);
-    if (!Array.isArray(data.generatedChunks) && data.worldSize) {
-      for (let x = 0; x < Number(data.worldSize); x++) {
-        for (let z = 0; z < Number(data.worldSize); z++) setBlock(x, 0, z, 6);
-      }
-    }
+    blockEdits.clear();
+    loadedChunks.clear();
     if (data.player) Object.assign(player, data.player);
     dayTime = Number.isFinite(data.dayTime) ? data.dayTime : .35;
-    ensureChunksAroundPlayer();
+
+    if (Array.isArray(data.blockEdits)) {
+      for (const [k, id] of data.blockEdits) blockEdits.set(k, id);
+      ensureChunksAroundPlayer();
+    } else {
+      // Migrate older saves, which stored every generated block instead of only edits.
+      if (Array.isArray(data.generatedChunks)) data.generatedChunks.forEach(k => loadedChunks.add(k));
+      else if (data.worldSize) {
+        const maxChunk = Math.ceil(Number(data.worldSize) / CHUNK_SIZE);
+        for (let cx = 0; cx < maxChunk; cx++) for (let cz = 0; cz < maxChunk; cz++) loadedChunks.add(cx + "," + cz);
+      }
+      for (const [k, id] of data.blocks) {
+        if (!BLOCKS[id]?.solid) continue;
+        blocks.set(k, id);
+        blockEdits.set(k, id);
+      }
+      if (!Array.isArray(data.generatedChunks) && data.worldSize) {
+        for (let x = 0; x < Number(data.worldSize); x++) {
+          for (let z = 0; z < Number(data.worldSize); z++) {
+            setBlock(x, 0, z, 6, false);
+          }
+        }
+      }
+      ensureChunksAroundPlayer();
+    }
     rebuildWorld();
     saveStatus.textContent = "World loaded";
     return true;
