@@ -123,3 +123,116 @@ kbd { padding: 3px 5px; border: 1px solid rgba(255,255,255,.16); border-radius: 
 @media (pointer: coarse) {
   .play-hint { display: none; }
 }
+
+
+/* Full-screen mobile game layout */
+.fullscreen-button {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  right: 10px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255,255,255,.4);
+  border-radius: 9px;
+  color: white;
+  background: rgba(15,30,22,.72);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  html, body { width: 100%; height: 100%; min-height: 100%; overflow: hidden; }
+  body { overscroll-behavior: none; }
+  .app {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+  }
+  .topbar, .game-heading, .help-row { display: none !important; }
+  .game-shell {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #101b31;
+    box-shadow: none;
+  }
+  .canvas-wrap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+  }
+  #game { width: 100%; height: 100%; }
+  .game-footer {
+    position: absolute;
+    z-index: 4;
+    top: 8px;
+    left: 8px;
+    display: block;
+    padding: 0;
+    pointer-events: none;
+  }
+  .hotbar { gap: 4px; pointer-events: auto; }
+  .slot { width: 39px; height: 39px; background: rgba(25,42,31,.82); }
+  .selected-name { display: none; }
+  .mobile-controls {
+    position: absolute;
+    z-index: 4;
+    inset: auto 12px 12px;
+    display: flex !important;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .move-controls, .action-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    pointer-events: auto;
+  }
+  .move-row { display: flex; gap: 5px; }
+  .touch-button {
+    min-width: 48px;
+    min-height: 48px;
+    padding: 6px;
+    border: 1px solid rgba(255,255,255,.48);
+    border-radius: 12px;
+    color: #fff;
+    background: rgba(17,35,24,.72);
+    font-size: 11px;
+    font-weight: 850;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .action-controls { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 48%; }
+  .action-controls .touch-button { min-width: 58px; }
+  .fullscreen-button { top: 10px; right: 10px; }
+}
+:fullscreen .app {
+  width: 100%;
+  height: 100%;
+}
+:fullscreen .game-shell {
+  margin: 0;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .landscape-card .ui-button { min-height: 46px; }
+}
