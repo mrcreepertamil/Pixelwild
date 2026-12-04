@@ -1,14 +1,57 @@
 {
   "version": 1,
   "blocks": {
-    "0": { "name": "Air", "solid": false, "color": "#000000" },
-    "1": { "name": "Grass", "solid": true, "color": "#79b84f" },
-    "2": { "name": "Dirt", "solid": true, "color": "#93613d" },
-    "3": { "name": "Stone", "solid": true, "color": "#828d88" },
-    "4": { "name": "Wood", "solid": true, "color": "#a87543" },
-    "5": { "name": "Leaves", "solid": true, "color": "#4f9149" }
+    "0": {
+      "name": "Air",
+      "solid": false,
+      "color": "#000000"
+    },
+    "1": {
+      "name": "Grass",
+      "solid": true,
+      "color": "#79b84f"
+    },
+    "2": {
+      "name": "Dirt",
+      "solid": true,
+      "color": "#93613d"
+    },
+    "3": {
+      "name": "Stone",
+      "solid": true,
+      "color": "#828d88"
+    },
+    "4": {
+      "name": "Wood",
+      "solid": true,
+      "color": "#a87543"
+    },
+    "5": {
+      "name": "Leaves",
+      "solid": true,
+      "color": "#4f9149"
+    }
   },
-  "hotbar": [1, 2, 3, 4],
-  "world": { "size": 48, "depth": 24 },
-  "time": { "ticksPerSecond": 20, "ticksPerDay": 24000 }
+  "hotbar": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "world": {
+    "size": 48,
+    "depth": 24,
+    "generation": {
+      "treeMargin": 3,
+      "treeChance": 0.015,
+      "treeTrunkHeight": 4,
+      "leafMin": 2,
+      "leafMax": 5,
+      "treeSafeRadius": 7
+    }
+  },
+  "time": {
+    "ticksPerSecond": 20,
+    "ticksPerDay": 24000
+  }
 }
