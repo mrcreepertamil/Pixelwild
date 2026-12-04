@@ -11,9 +11,12 @@ const playHint = document.querySelector("#play-hint");
 const engineConfig = await fetch("./data/game.json").then(r => { if (!r.ok) throw new Error("JSON config unavailable"); return r.json(); }).catch(() => null);
 let wasmCore = null;
 try { const createCore = (await import("./build/pixelwild_core.js")).default; wasmCore = await createCore(); } catch (error) { console.warn("C++ WebAssembly engine not built yet; using compatibility mode.", error); }
-const WORLD_SIZE = engineConfig?.world?.size ?? 48;
+let WORLD_SIZE = engineConfig?.world?.size ?? 48;
 const WORLD_DEPTH = engineConfig?.world?.depth ?? 24;
 const SAVE_KEY = "pixelwild-3d-world-v1";
+const SETTINGS_KEY = "pixelwild-world-settings-v1";
+const defaultWorldSettings = { name: "My World", size: WORLD_SIZE, treeDensity: 1, dayNight: true };
+let worldSettings = (() => { try { return { ...defaultWorldSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...defaultWorldSettings }; } })();
 const DAY_TICKS = engineConfig?.time?.ticksPerDay ?? 24000;
 const TICKS_PER_SECOND = engineConfig?.time?.ticksPerSecond ?? 20;
 const fallbackBlocks = { 0: { name: "Air", solid: false, color: 0x000000 }, 1: { name: "Grass", solid: true, color: 0x79b84f }, 2: { name: "Dirt", solid: true, color: 0x93613d }, 3: { name: "Stone", solid: true, color: 0x828d88 }, 4: { name: "Wood", solid: true, color: 0xa87543 }, 5: { name: "Leaves", solid: true, color: 0x4f9149 } };
@@ -92,7 +95,8 @@ function getBlock(x, y, z) {
 }
 function generateWorld() {
   blocks.clear();
-  const gen = engineConfig?.world?.generation ?? { treeMargin: 3, treeChance: 0.015, treeTrunkHeight: 4, leafMin: 2, leafMax: 5, treeSafeRadius: 7 };
+  WORLD_SIZE = Number(worldSettings.size) || WORLD_SIZE;
+  const gen = { ...(engineConfig?.world?.generation ?? { treeMargin: 3, treeChance: 0.015, treeTrunkHeight: 4, leafMin: 2, leafMax: 5, treeSafeRadius: 7 }), treeChance: [0, 0.008, 0.015, 0.03][worldSettings.treeDensity] ?? 0.015 };
   if (wasmCore) {
     for (let x = 0; x < WORLD_SIZE; x++) {
       for (let z = 0; z < WORLD_SIZE; z++) {
@@ -218,7 +222,7 @@ function updatePlayer(dt) {
   camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
 }
 function updateDayNight(dt) {
-  dayTime = wasmCore ? wasmCore._pw_tick_day(dayTime, dt) : (dayTime + dt * TICKS_PER_SECOND / DAY_TICKS) % 1;
+  if (worldSettings.dayNight) dayTime = wasmCore ? wasmCore._pw_tick_day(dayTime, dt) : (dayTime + dt * TICKS_PER_SECOND / DAY_TICKS) % 1;
   const sunAngle = (dayTime - 0.25) * Math.PI * 2;
   const daylight = Math.max(0, Math.sin(sunAngle));
   const skyDay = new THREE.Color(0x83c6dc), skyNight = new THREE.Color(0x101b31);
@@ -341,7 +345,11 @@ window.addEventListener("keydown", event => {
   held.add(k);
   if (["1", "2", "3", "4"].includes(k)) selectSlot(Number(k) - 1);
   if (k === "f" && !event.repeat) toggleFlight();
-  if (k === "escape") playHint.style.display = "block";
+  if (k === "escape") {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (document.querySelector(".menu-screen.active")) showMenu("world-menu");
+    else showMenu("world-menu");
+  }
 });
 window.addEventListener("keyup", event => held.delete(event.key.toLowerCase()));
 window.addEventListener("blur", () => held.clear());
@@ -373,7 +381,132 @@ document.querySelector("#reset-button").addEventListener("click", () => {
   saveStatus.textContent = "New world";
   showToast("A new world awaits!");
 });
-async function enterGameFullscreen() {
+
+const menuScreens = [...document.querySelectorAll(".menu-screen")];
+let hasLoadedWorld = false;
+function showMenu(id) {
+  if (document.pointerLockElement) document.exitPointerLock();
+  menuScreens.forEach(screen => screen.classList.toggle("active", screen.id === id));
+  if (id === "world-menu") refreshWorldMenu();
+  if (id === "main-menu") {
+    const hasSave = !!localStorage.getItem(SAVE_KEY);
+    document.querySelector("#menu-continue").disabled = !hasSave;
+    document.querySelector("#menu-continue").textContent = hasSave ? "Continue" : "No Saved World Yet";
+    document.querySelector("#main-menu-status").textContent = hasSave ? "A world is saved on this device." : "Create your first world to get started.";
+  }
+}
+function enterGame() {
+  menuScreens.forEach(screen => screen.classList.remove("active"));
+  hasLoadedWorld = true;
+  resize();
+  updatePlayer(0);
+}
+function readWorldOptions() {
+  const density = Number(document.querySelector("#option-tree-density").value);
+  return {
+    name: document.querySelector("#option-world-name").value.trim().slice(0, 32) || "My World",
+    size: Number(document.querySelector("#option-world-size").value),
+    treeDensity: density,
+    dayNight: document.querySelector("#option-day-night").checked
+  };
+}
+function writeWorldOptions(settings = worldSettings) {
+  document.querySelector("#option-world-name").value = settings.name ?? "My World";
+  document.querySelector("#option-world-size").value = String(settings.size ?? 48);
+  document.querySelector("#option-tree-density").value = String(settings.treeDensity ?? 1);
+  document.querySelector("#option-day-night").checked = settings.dayNight !== false;
+  updateDensityLabel();
+}
+function updateDensityLabel() {
+  document.querySelector("#tree-density-value").textContent = ["None", "Sparse", "Normal", "Dense"][Number(document.querySelector("#option-tree-density").value)] ?? "Normal";
+}
+function openWorldOptions() {
+  let settings = worldSettings;
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (saved?.settings) settings = { ...defaultWorldSettings, ...saved.settings };
+  } catch {}
+  writeWorldOptions(settings);
+  showMenu("world-options");
+}
+function refreshWorldMenu() {
+  const list = document.querySelector("#world-list");
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch {}
+  if (!Array.isArray(saved?.blocks)) {
+    list.innerHTML = '<div class="empty-worlds">No worlds yet. Create a world to begin your adventure.</div>';
+    return;
+  }
+  const settings = { ...defaultWorldSettings, ...(saved.settings ?? {}) };
+  const card = document.createElement("article");
+  card.className = "world-card";
+  const info = document.createElement("div");
+  const name = document.createElement("h3");
+  name.textContent = settings.name;
+  const detail = document.createElement("p");
+  detail.textContent = (saved.worldSize ?? settings.size) + " × " + (saved.worldSize ?? settings.size) + " · Saved on this device";
+  info.append(name, detail);
+  const actions = document.createElement("div");
+  actions.className = "world-card-actions";
+  const play = document.createElement("button");
+  play.className = "menu-button primary";
+  play.textContent = "Play";
+  play.addEventListener("click", () => { if (loadWorld()) enterGame(); });
+  const options = document.createElement("button");
+  options.className = "menu-button";
+  options.textContent = "Options";
+  options.addEventListener("click", openWorldOptions);
+  const remove = document.createElement("button");
+  remove.className = "menu-button";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", () => {
+    if (!confirm("Delete this saved world from this device? This cannot be undone.")) return;
+    localStorage.removeItem(SAVE_KEY);
+    refreshWorldMenu();
+    showToast("Saved world deleted");
+  });
+  actions.append(play, options, remove);
+  card.append(info, actions);
+  list.replaceChildren(card);
+}
+function createWorldFromOptions() {
+  worldSettings = readWorldOptions();
+  WORLD_SIZE = worldSettings.size;
+  dayTime = .35;
+  generateWorld();
+  saveWorld();
+  saveStatus.textContent = "New world";
+  showToast("World created!");
+  enterGame();
+}
+document.querySelector("#menu-continue").addEventListener("click", () => {
+  if (loadWorld()) enterGame();
+  else showMenu("world-options");
+});
+document.querySelector("#menu-worlds").addEventListener("click", () => showMenu("world-menu"));
+document.querySelector("#menu-new-world").addEventListener("click", openWorldOptions);
+document.querySelector("#world-create").addEventListener("click", openWorldOptions);
+document.querySelector("#world-back").addEventListener("click", () => showMenu("main-menu"));
+document.querySelector("#options-back").addEventListener("click", () => showMenu("world-menu"));
+document.querySelector("#option-tree-density").addEventListener("input", updateDensityLabel);
+document.querySelector("#options-create").addEventListener("click", () => {
+  if (localStorage.getItem(SAVE_KEY) && !confirm("Creating a new world will replace your one saved world on this device. Continue?")) return;
+  createWorldFromOptions();
+});
+document.querySelector("#options-save").addEventListener("click", () => {
+  worldSettings = readWorldOptions();
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(worldSettings));
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+    if (saved) {
+      saved.settings = worldSettings;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+    }
+  } catch {}
+  showToast("World options saved");
+  showMenu("world-menu");
+});
+\nasync function enterGameFullscreen() {
   try {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen();
