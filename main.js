@@ -158,6 +158,19 @@ function ensureChunksAroundPlayer(px = player.x, pz = player.z) {
       if (!loadedChunks.has(chunkKey)) { generateChunk(cx, cz); changed = true; }
     }
   }
+  const chunksToUnload = [...loadedChunks].filter(chunkKey => {
+    const [cx, cz] = chunkKey.split(",").map(Number);
+    return Math.abs(cx - centerX) > radius || Math.abs(cz - centerZ) > radius;
+  });
+  if (chunksToUnload.length) {
+    const unloadSet = new Set(chunksToUnload);
+    for (const chunkKey of chunksToUnload) loadedChunks.delete(chunkKey);
+    for (const blockKey of [...blocks.keys()]) {
+      const [x, y, z] = parseKey(blockKey);
+      if (unloadSet.has(Math.floor(x / CHUNK_SIZE) + "," + Math.floor(z / CHUNK_SIZE))) blocks.delete(blockKey);
+    }
+    changed = true;
+  }
   if (changed || centerChanged) rebuildWorld();
 }
 function generateWorld() {
