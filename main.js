@@ -514,7 +514,8 @@ document.querySelector("#options-save").addEventListener("click", () => {
   showToast("World options saved");
   showMenu("world-menu");
 });
-\nasync function enterGameFullscreen() {
+
+async function enterGameFullscreen() {
   try {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen();
@@ -554,8 +555,10 @@ document.querySelector("#landscape-button").addEventListener("click", async () =
 function frame(timestamp) {
   const dt = Math.min((timestamp - lastFrame) / 1000 || 0, .05);
   lastFrame = timestamp;
-  updatePlayer(dt);
-  updateDayNight(dt);
+  if (!gamePaused) {
+    updatePlayer(dt);
+    updateDayNight(dt);
+  }
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) toast.classList.remove("visible");
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
