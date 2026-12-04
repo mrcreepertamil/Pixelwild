@@ -542,7 +542,7 @@ document.querySelector("#menu-worlds").addEventListener("click", () => showMenu(
 document.querySelector("#menu-new-world").addEventListener("click", openWorldOptions);
 document.querySelector("#world-create").addEventListener("click", openWorldOptions);
 document.querySelector("#world-back").addEventListener("click", () => showMenu("main-menu"));
-document.querySelector("#options-back").addEventListener("click", () => showMenu(optionsReturnMenu));\ndocument.querySelector("#pause-resume").addEventListener("click", enterGame);\ndocument.querySelector("#pause-save").addEventListener("click", saveWorld);\ndocument.querySelector("#pause-options").addEventListener("click", () => openWorldOptions("pause-menu"));\ndocument.querySelector("#pause-main-menu").addEventListener("click", () => showMenu("main-menu"));
+document.querySelector("#options-back").addEventListener("click", () => showMenu(optionsReturnMenu));
 document.querySelector("#option-tree-density").addEventListener("input", updateDensityLabel);
 document.querySelector("#options-create").addEventListener("click", () => {
   if (localStorage.getItem(SAVE_KEY) && !confirm("Creating a new world will replace your one saved world on this device. Continue?")) return;
