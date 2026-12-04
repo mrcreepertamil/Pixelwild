@@ -18,6 +18,7 @@ const SETTINGS_KEY = "pixelwild-world-settings-v1";
 const defaultWorldSettings = { name: "My World", seed: "PIXELWILD", renderDistance: 1, treeDensity: 1, dayNight: true };
 const CHUNK_SIZE = 16;
 const loadedChunks = new Set();
+let visibleChunkX = 0, visibleChunkZ = 0;
 let worldSeedNumber = 0;
 let worldSettings = (() => { try { return { ...defaultWorldSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...defaultWorldSettings }; } })();
 const DAY_TICKS = engineConfig?.time?.ticksPerDay ?? 24000;
@@ -142,6 +143,8 @@ function generateChunk(cx, cz) {
 function ensureChunksAroundPlayer(px = player.x, pz = player.z) {
   const centerX = Math.floor(px / CHUNK_SIZE), centerZ = Math.floor(pz / CHUNK_SIZE);
   const radius = Math.max(1, Math.min(3, Number(worldSettings.renderDistance) || 1));
+  const centerChanged = centerX !== visibleChunkX || centerZ !== visibleChunkZ;
+  visibleChunkX = centerX; visibleChunkZ = centerZ;
   let changed = false;
   for (let cx = centerX - radius; cx <= centerX + radius; cx++) {
     for (let cz = centerZ - radius; cz <= centerZ + radius; cz++) {
@@ -149,7 +152,7 @@ function ensureChunksAroundPlayer(px = player.x, pz = player.z) {
       if (!loadedChunks.has(chunkKey)) { generateChunk(cx, cz); changed = true; }
     }
   }
-  if (changed) rebuildWorld();
+  if (changed || centerChanged) rebuildWorld();
 }
 function generateWorld() {
   blocks.clear();
@@ -169,9 +172,13 @@ function rebuildWorld() {
   }
   blockMeshes.clear();
   const grouped = new Map();
+  const radius = Math.max(1, Math.min(3, Number(worldSettings.renderDistance) || 1));
   for (const [k, id] of blocks) {
+    const position = parseKey(k);
+    const cx = Math.floor(position[0] / CHUNK_SIZE), cz = Math.floor(position[2] / CHUNK_SIZE);
+    if (Math.abs(cx - visibleChunkX) > radius || Math.abs(cz - visibleChunkZ) > radius) continue;
     if (!grouped.has(id)) grouped.set(id, []);
-    grouped.get(id).push(parseKey(k));
+    grouped.get(id).push(position);
   }
   const dummy = new THREE.Object3D();
   for (const [id, positions] of grouped) {
