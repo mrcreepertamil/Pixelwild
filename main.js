@@ -78,14 +78,22 @@ let hasLooked = false;
 
 function key(x, y, z) { return x + "," + y + "," + z; }
 function parseKey(k) { return k.split(",").map(Number); }
+function seedToNumber(seed) {
+  let h = 2166136261;
+  for (let i = 0; i < String(seed).length; i++) {
+    h ^= String(seed).charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
 function hash(x, z) {
-  if (wasmCore) return wasmCore._pw_hash(x, z);
-  const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  if (wasmCore && wasmCore._pw_seed_hash) return wasmCore._pw_seed_hash(x, z, worldSeedNumber);
+  const n = Math.sin(x * 127.1 + z * 311.7 + worldSeedNumber * .017453292519943295) * 43758.5453;
   return n - Math.floor(n);
 }
 function terrainHeight(x, z) {
-  if (wasmCore) return wasmCore._pw_terrain_height(x, z);
-  return Math.max(3, Math.min(10, Math.floor(6 + Math.sin(x * .22) * 1.4 + Math.cos(z * .19) * 1.3 + (hash(x, z) - .5) * 2)));
+  if (wasmCore && wasmCore._pw_seeded_terrain_height) return wasmCore._pw_seeded_terrain_height(x, z, worldSeedNumber);
+  return Math.max(4, Math.min(14, Math.floor(8 + Math.sin((x + worldSeedNumber % 97) * .075) * 2.2 + Math.cos((z - worldSeedNumber % 89) * .071) * 2 + (hash(x, z) - .5) * 2)));
 }
 function setBlock(x, y, z, id) {
   const k = key(x, y, z);
@@ -93,49 +101,66 @@ function setBlock(x, y, z, id) {
   else blocks.set(k, id);
 }
 function getBlock(x, y, z) {
-  if (x < 0 || z < 0 || x >= WORLD_SIZE || z >= WORLD_SIZE || y < 0) return 3;
+  if (y <= 0) return 6;
   return blocks.get(key(x, y, z)) || 0;
 }
-function generateWorld() {
-  blocks.clear();
-  WORLD_SIZE = Number(worldSettings.size) || WORLD_SIZE;
-  const gen = { ...(engineConfig?.world?.generation ?? { treeMargin: 3, treeChance: 0.015, treeTrunkHeight: 4, leafMin: 2, leafMax: 5, treeSafeRadius: 7 }), treeChance: [0, 0.008, 0.015, 0.03][worldSettings.treeDensity] ?? 0.015 };
-  if (wasmCore) {
-    for (let x = 0; x < WORLD_SIZE; x++) {
-      for (let z = 0; z < WORLD_SIZE; z++) {
-        for (let y = 0; y < WORLD_DEPTH; y++) {
-          const id = wasmCore._pw_generated_block(x, y, z, WORLD_SIZE, WORLD_DEPTH, gen.treeMargin, gen.treeChance, gen.treeTrunkHeight, gen.leafMin, gen.leafMax, gen.treeSafeRadius);
-          if (id !== 0) setBlock(x, y, z, id);
-        }
-      }
+function generatedBlockAt(x, y, z, gen) {
+  if (y <= 0) return 6;
+  const ground = terrainHeight(x, z);
+  if (y < ground) return y === ground - 1 ? 1 : (y >= ground - 4 ? 2 : 3);
+  for (let tx = x - 2; tx <= x + 2; tx++) {
+    for (let tz = z - 2; tz <= z + 2; tz++) {
+      if (hash(tx * 7, tz * 11) <= 1 - gen.treeChance) continue;
+      const treeGround = terrainHeight(tx, tz);
+      if (tx === x && tz === z && y >= treeGround && y < treeGround + gen.treeTrunkHeight) return 4;
+      const dy = y - treeGround, dx = x - tx, dz = z - tz;
+      if (dy >= gen.leafMin && dy <= gen.leafMax && Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - 3) < 5) return 5;
     }
-  } else {
-    for (let x = 0; x < WORLD_SIZE; x++) {
-      for (let z = 0; z < WORLD_SIZE; z++) {
-        const top = terrainHeight(x, z);
-        for (let y = 0; y < top; y++) setBlock(x, y, z, y === top - 1 ? 1 : y >= top - 4 ? 2 : 3);
-      }
-    }
-    for (let x = gen.treeMargin; x < WORLD_SIZE - gen.treeMargin; x++) {
-      for (let z = gen.treeMargin; z < WORLD_SIZE - gen.treeMargin; z++) {
-        if (hash(x * 7, z * 11) > 1 - gen.treeChance && Math.hypot(x - WORLD_SIZE / 2, z - WORLD_SIZE / 2) > gen.treeSafeRadius) {
-          const ground = terrainHeight(x, z);
-          for (let y = ground; y < ground + gen.treeTrunkHeight; y++) setBlock(x, y, z, 4);
-          for (let dy = gen.leafMin; dy <= gen.leafMax; dy++) {
-            for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
-              if (Math.abs(dx) + Math.abs(dz) + Math.max(0, dy - 3) < 5 && getBlock(x + dx, ground + dy, z + dz) === 0) setBlock(x + dx, ground + dy, z + dz, 5);
-            }
-          }
-        }
+  }
+  return 0;
+}
+function generationSettings() {
+  return { treeChance: [0, 0.008, 0.015, 0.03][worldSettings.treeDensity] ?? 0.015, treeTrunkHeight: 4, leafMin: 2, leafMax: 5 };
+}
+function generateChunk(cx, cz) {
+  const gen = generationSettings();
+  const startX = cx * CHUNK_SIZE, startZ = cz * CHUNK_SIZE;
+  const wasmGenerate = wasmCore && wasmCore._pw_seeded_generated_block;
+  for (let x = startX; x < startX + CHUNK_SIZE; x++) {
+    for (let z = startZ; z < startZ + CHUNK_SIZE; z++) {
+      const top = terrainHeight(x, z) + gen.leafMax;
+      for (let y = 0; y <= top; y++) {
+        const id = wasmGenerate
+          ? wasmCore._pw_seeded_generated_block(x, y, z, worldSeedNumber, gen.treeChance, gen.treeTrunkHeight, gen.leafMin, gen.leafMax)
+          : generatedBlockAt(x, y, z, gen);
+        if (id !== 0) setBlock(x, y, z, id);
       }
     }
   }
-  const sx = Math.floor(WORLD_SIZE / 2), sz = Math.floor(WORLD_SIZE / 2);
-  player.x = sx + .5;
-  player.z = sz + .5;
-  player.y = terrainHeight(sx, sz) + .02;
+  loadedChunks.add(cx + "," + cz);
+}
+function ensureChunksAroundPlayer(px = player.x, pz = player.z) {
+  const centerX = Math.floor(px / CHUNK_SIZE), centerZ = Math.floor(pz / CHUNK_SIZE);
+  const radius = Math.max(1, Math.min(3, Number(worldSettings.renderDistance) || 1));
+  let changed = false;
+  for (let cx = centerX - radius; cx <= centerX + radius; cx++) {
+    for (let cz = centerZ - radius; cz <= centerZ + radius; cz++) {
+      const chunkKey = cx + "," + cz;
+      if (!loadedChunks.has(chunkKey)) { generateChunk(cx, cz); changed = true; }
+    }
+  }
+  if (changed) rebuildWorld();
+}
+function generateWorld() {
+  blocks.clear();
+  loadedChunks.clear();
+  worldSettings.seed = String(worldSettings.seed || "").trim() || Math.random().toString(36).slice(2, 10).toUpperCase();
+  worldSeedNumber = seedToNumber(worldSettings.seed);
+  player.x = .5;
+  player.z = .5;
+  player.y = terrainHeight(0, 0) + .02;
   player.vy = 0;
-  rebuildWorld();
+  ensureChunksAroundPlayer();
 }
 function rebuildWorld() {
   for (const mesh of blockMeshes.values()) {
@@ -190,6 +215,7 @@ function updatePlayer(dt) {
   const speed = held.has("shift") ? 7.2 : 5.2;
   const dx = wasmCore ? wasmCore._pw_move_x(player.yaw, forward, strafe, speed, dt) : (-Math.sin(player.yaw) * forward + Math.cos(player.yaw) * strafe) * speed * dt / (Math.hypot(forward, strafe) || 1);
   const dz = wasmCore ? wasmCore._pw_move_z(player.yaw, forward, strafe, speed, dt) : (-Math.cos(player.yaw) * forward - Math.sin(player.yaw) * strafe) * speed * dt / (Math.hypot(forward, strafe) || 1);
+  ensureChunksAroundPlayer(player.x + dx, player.z + dz);
   if (!collidesAt(player.x + dx, player.y, player.z)) player.x += dx;
   if (!collidesAt(player.x, player.y, player.z + dz)) player.z += dz;
 
@@ -216,9 +242,10 @@ function updatePlayer(dt) {
     }
   }
   if (player.y < -10) {
-    player.x = WORLD_SIZE / 2 + .5;
-    player.z = WORLD_SIZE / 2 + .5;
-    player.y = terrainHeight(Math.floor(player.x), Math.floor(player.z)) + .1;
+    player.x = .5;
+    player.z = .5;
+    ensureChunksAroundPlayer();
+    player.y = terrainHeight(0, 0) + .1;
     player.vy = 0;
   }
   camera.position.set(player.x, player.y + 1.62, player.z);
@@ -251,6 +278,7 @@ function mineBlock() {
   const hit = getTarget();
   if (!hit) return;
   const [x, y, z] = hit.object.userData.blockPositions[hit.instanceId];
+  if (getBlock(x, y, z) === 6) { showToast("Bedrock cannot be mined"); return; }
   setBlock(x, y, z, 0);
   rebuildWorld();
   showToast("Block mined");
@@ -285,7 +313,7 @@ function saveWorld() {
       player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
       dayTime,
       settings: worldSettings,
-      worldSize: WORLD_SIZE
+      generatedChunks: [...loadedChunks]
     }));
     saveStatus.textContent = "Saved just now";
     showToast("World saved on this device");
@@ -299,11 +327,19 @@ function loadWorld() {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!Array.isArray(data?.blocks)) return false;
     worldSettings = { ...defaultWorldSettings, ...(data.settings ?? {}) };
-    WORLD_SIZE = Number(data.worldSize) || Number(worldSettings.size) || WORLD_SIZE;
+    worldSettings.seed = String(worldSettings.seed || "PIXELWILD");
+    worldSeedNumber = seedToNumber(worldSettings.seed);
+    loadedChunks.clear();
+    if (Array.isArray(data.generatedChunks)) data.generatedChunks.forEach(k => loadedChunks.add(k));
+    else if (data.worldSize) {
+      const maxChunk = Math.ceil(Number(data.worldSize) / CHUNK_SIZE);
+      for (let cx = 0; cx < maxChunk; cx++) for (let cz = 0; cz < maxChunk; cz++) loadedChunks.add(cx + "," + cz);
+    }
     blocks.clear();
     for (const [k, id] of data.blocks) if (BLOCKS[id]?.solid) blocks.set(k, id);
     if (data.player) Object.assign(player, data.player);
     dayTime = Number.isFinite(data.dayTime) ? data.dayTime : .35;
+    ensureChunksAroundPlayer();
     rebuildWorld();
     saveStatus.textContent = "World loaded";
     return true;
@@ -354,8 +390,7 @@ window.addEventListener("keydown", event => {
   if (k === "f" && !event.repeat) toggleFlight();
   if (k === "escape") {
     if (document.pointerLockElement) document.exitPointerLock();
-    if (document.querySelector(".menu-screen.active")) showMenu("world-menu");
-    else showMenu("world-menu");
+    showMenu("pause-menu");
   }
 });
 window.addEventListener("keyup", event => held.delete(event.key.toLowerCase()));
@@ -394,7 +429,7 @@ let hasLoadedWorld = false;
 function showMenu(id) {
   const wasPlaying = !gamePaused;
   gamePaused = true;
-  if (wasPlaying && id === "world-menu") saveWorld();
+  if (wasPlaying && ["pause-menu", "world-menu", "main-menu"].includes(id)) saveWorld();
   if (document.pointerLockElement) document.exitPointerLock();
   menuScreens.forEach(screen => screen.classList.toggle("active", screen.id === id));
   if (id === "world-menu") refreshWorldMenu();
@@ -412,18 +447,21 @@ function enterGame() {
   resize();
   updatePlayer(0);
 }
+let optionsReturnMenu = "world-menu";
 function readWorldOptions() {
   const density = Number(document.querySelector("#option-tree-density").value);
   return {
     name: document.querySelector("#option-world-name").value.trim().slice(0, 32) || "My World",
-    size: Number(document.querySelector("#option-world-size").value),
+    seed: document.querySelector("#option-world-seed").value.trim().slice(0, 48),
+    renderDistance: Number(document.querySelector("#option-render-distance").value),
     treeDensity: density,
     dayNight: document.querySelector("#option-day-night").checked
   };
 }
 function writeWorldOptions(settings = worldSettings) {
   document.querySelector("#option-world-name").value = settings.name ?? "My World";
-  document.querySelector("#option-world-seed").value = settings.seed ?? "PIXELWILD";\n  document.querySelector("#option-render-distance").value = String(settings.renderDistance ?? 1);
+  document.querySelector("#option-world-seed").value = settings.seed ?? "PIXELWILD";
+  document.querySelector("#option-render-distance").value = String(settings.renderDistance ?? 1);
   document.querySelector("#option-tree-density").value = String(settings.treeDensity ?? 1);
   document.querySelector("#option-day-night").checked = settings.dayNight !== false;
   updateDensityLabel();
@@ -431,7 +469,8 @@ function writeWorldOptions(settings = worldSettings) {
 function updateDensityLabel() {
   document.querySelector("#tree-density-value").textContent = ["None", "Sparse", "Normal", "Dense"][Number(document.querySelector("#option-tree-density").value)] ?? "Normal";
 }
-function openWorldOptions() {
+function openWorldOptions(returnTo) {
+  optionsReturnMenu = returnTo || document.querySelector(".menu-screen.active")?.id || "world-menu";
   let settings = worldSettings;
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -482,7 +521,7 @@ function refreshWorldMenu() {
 }
 function createWorldFromOptions() {
   worldSettings = readWorldOptions();
-  WORLD_SIZE = worldSettings.size;
+  worldSettings.seed = worldSettings.seed || Math.random().toString(36).slice(2, 10).toUpperCase();
   dayTime = .35;
   generateWorld();
   saveWorld();
@@ -491,6 +530,10 @@ function createWorldFromOptions() {
   enterGame();
 }
 document.querySelector("#game-menu").addEventListener("click", () => showMenu("pause-menu"));
+document.querySelector("#pause-resume").addEventListener("click", enterGame);
+document.querySelector("#pause-save").addEventListener("click", saveWorld);
+document.querySelector("#pause-options").addEventListener("click", () => openWorldOptions("pause-menu"));
+document.querySelector("#pause-main-menu").addEventListener("click", () => showMenu("main-menu"));
 document.querySelector("#menu-continue").addEventListener("click", () => {
   if (loadWorld()) enterGame();
   else showMenu("world-options");
@@ -516,7 +559,7 @@ document.querySelector("#options-save").addEventListener("click", () => {
     }
   } catch {}
   showToast("World options saved");
-  showMenu("world-menu");
+  showMenu(optionsReturnMenu);
 });
 
 async function enterGameFullscreen() {
