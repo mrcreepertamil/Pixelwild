@@ -342,6 +342,11 @@ function loadWorld() {
     }
     blocks.clear();
     for (const [k, id] of data.blocks) if (BLOCKS[id]?.solid) blocks.set(k, id);
+    if (!Array.isArray(data.generatedChunks) && data.worldSize) {
+      for (let x = 0; x < Number(data.worldSize); x++) {
+        for (let z = 0; z < Number(data.worldSize); z++) setBlock(x, 0, z, 6);
+      }
+    }
     if (data.player) Object.assign(player, data.player);
     dayTime = Number.isFinite(data.dayTime) ? data.dayTime : .35;
     ensureChunksAroundPlayer();
@@ -557,7 +562,7 @@ document.querySelector("#options-save").addEventListener("click", () => {
   const nextSettings = readWorldOptions();
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
-    if (Array.isArray(saved?.blocks) && saved.settings?.seed) nextSettings.seed = saved.settings.seed;
+    if (Array.isArray(saved?.blocks)) nextSettings.seed = worldSettings.seed || "PIXELWILD";
   } catch {}
   worldSettings = nextSettings;
   ensureChunksAroundPlayer();
