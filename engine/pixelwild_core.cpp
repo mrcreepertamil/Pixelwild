@@ -15,6 +15,29 @@ double hash_value(double x, double z) {
 extern "C" {
 double pw_hash(double x, double z) { return hash_value(x, z); }
 
+int pw_generated_block(int x, int y, int z, int world_size, int depth, int tree_margin, double tree_chance, int trunk_height, int leaf_min, int leaf_max, int tree_safe_radius) {
+  if (x < 0 || z < 0 || x >= world_size || z >= world_size || y < 0 || y >= depth) return 0;
+  const int ground = pw_terrain_height(x, z);
+  int base = 0;
+  if (y < ground) base = (y == ground - 1) ? 1 : (y >= ground - 4 ? 2 : 3);
+  bool own_tree = false;
+  if (x >= tree_margin && z >= tree_margin && x < world_size - tree_margin && z < world_size - tree_margin &&
+      hash_value(x * 7, z * 11) > 1.0 - tree_chance &&
+      std::hypot(x - world_size / 2.0, z - world_size / 2.0) > tree_safe_radius) own_tree = true;
+  if (own_tree && y >= ground && y < ground + trunk_height) return 4;
+  if (base != 0) return base;
+  for (int tx = std::max(tree_margin, x - 2); tx <= std::min(world_size - tree_margin - 1, x + 2); ++tx) {
+    for (int tz = std::max(tree_margin, z - 2); tz <= std::min(world_size - tree_margin - 1, z + 2); ++tz) {
+      if (hash_value(tx * 7, tz * 11) <= 1.0 - tree_chance || std::hypot(tx - world_size / 2.0, tz - world_size / 2.0) <= tree_safe_radius) continue;
+      const int tree_ground = pw_terrain_height(tx, tz);
+      const int dy = y - tree_ground;
+      const int dx = x - tx, dz = z - tz;
+      if (dy >= leaf_min && dy <= leaf_max && std::abs(dx) + std::abs(dz) + std::max(0, dy - 3) < 5) return 5;
+    }
+  }
+  return 0;
+}
+
 int pw_terrain_height(int x, int z) {
   const double h = 6.0 + std::sin(x * .22) * 1.4 +
     std::cos(z * .19) * 1.3 + (hash_value(x, z) - .5) * 2.0;
