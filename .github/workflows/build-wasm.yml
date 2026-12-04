@@ -24,7 +24,7 @@ jobs:
             -s EXPORT_ES6=1 \
             -s ENVIRONMENT=web \
             -s ALLOW_MEMORY_GROWTH=1 \
-            -s EXPORTED_FUNCTIONS='["_pw_hash","_pw_terrain_height","_pw_generated_block","_pw_move_x","_pw_move_z","_pw_vertical_velocity","_pw_tick_day"]' \
+            -s EXPORTED_FUNCTIONS='["_pw_hash","_pw_terrain_height","_pw_generated_block","_pw_seed_hash","_pw_seeded_terrain_height","_pw_seeded_generated_block","_pw_move_x","_pw_move_z","_pw_vertical_velocity","_pw_tick_day"]' \
             -o build/pixelwild_core.js
       - name: Commit generated WebAssembly files
         run: |
