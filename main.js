@@ -280,7 +280,9 @@ function saveWorld() {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       blocks: [...blocks.entries()],
       player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
-      dayTime
+      dayTime,
+      settings: worldSettings,
+      worldSize: WORLD_SIZE
     }));
     saveStatus.textContent = "Saved just now";
     showToast("World saved on this device");
@@ -293,6 +295,8 @@ function loadWorld() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!Array.isArray(data?.blocks)) return false;
+    worldSettings = { ...defaultWorldSettings, ...(data.settings ?? {}) };
+    WORLD_SIZE = Number(data.worldSize) || Number(worldSettings.size) || WORLD_SIZE;
     blocks.clear();
     for (const [k, id] of data.blocks) if (BLOCKS[id]?.solid) blocks.set(k, id);
     if (data.player) Object.assign(player, data.player);
