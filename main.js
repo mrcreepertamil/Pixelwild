@@ -15,11 +15,14 @@ let WORLD_SIZE = engineConfig?.world?.size ?? 48;
 const WORLD_DEPTH = engineConfig?.world?.depth ?? 24;
 const SAVE_KEY = "pixelwild-3d-world-v1";
 const SETTINGS_KEY = "pixelwild-world-settings-v1";
-const defaultWorldSettings = { name: "My World", size: WORLD_SIZE, treeDensity: 1, dayNight: true };
+const defaultWorldSettings = { name: "My World", seed: "PIXELWILD", renderDistance: 1, treeDensity: 1, dayNight: true };
+const CHUNK_SIZE = 16;
+const loadedChunks = new Set();
+let worldSeedNumber = 0;
 let worldSettings = (() => { try { return { ...defaultWorldSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }; } catch { return { ...defaultWorldSettings }; } })();
 const DAY_TICKS = engineConfig?.time?.ticksPerDay ?? 24000;
 const TICKS_PER_SECOND = engineConfig?.time?.ticksPerSecond ?? 20;
-const fallbackBlocks = { 0: { name: "Air", solid: false, color: 0x000000 }, 1: { name: "Grass", solid: true, color: 0x79b84f }, 2: { name: "Dirt", solid: true, color: 0x93613d }, 3: { name: "Stone", solid: true, color: 0x828d88 }, 4: { name: "Wood", solid: true, color: 0xa87543 }, 5: { name: "Leaves", solid: true, color: 0x4f9149 } };
+const fallbackBlocks = { 0: { name: "Air", solid: false, color: 0x000000 }, 6: { name: "Bedrock", solid: true, color: 0x393b42 }, 1: { name: "Grass", solid: true, color: 0x79b84f }, 2: { name: "Dirt", solid: true, color: 0x93613d }, 3: { name: "Stone", solid: true, color: 0x828d88 }, 4: { name: "Wood", solid: true, color: 0xa87543 }, 5: { name: "Leaves", solid: true, color: 0x4f9149 } };
 const BLOCKS = Object.fromEntries(Object.entries(engineConfig?.blocks ?? fallbackBlocks).map(([id, b]) => [id, { ...b, color: typeof b.color === "string" ? Number.parseInt(b.color.replace("#", ""), 16) : b.color }]));
 const HOTBAR = engineConfig?.hotbar ?? [1, 2, 3, 4];
 const held = new Set();
@@ -420,7 +423,7 @@ function readWorldOptions() {
 }
 function writeWorldOptions(settings = worldSettings) {
   document.querySelector("#option-world-name").value = settings.name ?? "My World";
-  document.querySelector("#option-world-size").value = String(settings.size ?? 48);
+  document.querySelector("#option-world-seed").value = settings.seed ?? "PIXELWILD";\n  document.querySelector("#option-render-distance").value = String(settings.renderDistance ?? 1);
   document.querySelector("#option-tree-density").value = String(settings.treeDensity ?? 1);
   document.querySelector("#option-day-night").checked = settings.dayNight !== false;
   updateDensityLabel();
@@ -452,7 +455,7 @@ function refreshWorldMenu() {
   const name = document.createElement("h3");
   name.textContent = settings.name;
   const detail = document.createElement("p");
-  detail.textContent = (saved.worldSize ?? settings.size) + " × " + (saved.worldSize ?? settings.size) + " · Saved on this device";
+  detail.textContent = "Seed: " + (settings.seed || "PIXELWILD") + " · Infinite world · Saved on this device";
   info.append(name, detail);
   const actions = document.createElement("div");
   actions.className = "world-card-actions";
@@ -487,7 +490,7 @@ function createWorldFromOptions() {
   showToast("World created!");
   enterGame();
 }
-document.querySelector("#game-menu").addEventListener("click", () => showMenu("world-menu"));
+document.querySelector("#game-menu").addEventListener("click", () => showMenu("pause-menu"));
 document.querySelector("#menu-continue").addEventListener("click", () => {
   if (loadWorld()) enterGame();
   else showMenu("world-options");
@@ -496,7 +499,7 @@ document.querySelector("#menu-worlds").addEventListener("click", () => showMenu(
 document.querySelector("#menu-new-world").addEventListener("click", openWorldOptions);
 document.querySelector("#world-create").addEventListener("click", openWorldOptions);
 document.querySelector("#world-back").addEventListener("click", () => showMenu("main-menu"));
-document.querySelector("#options-back").addEventListener("click", () => showMenu("world-menu"));
+document.querySelector("#options-back").addEventListener("click", () => showMenu(optionsReturnMenu));\ndocument.querySelector("#pause-resume").addEventListener("click", enterGame);\ndocument.querySelector("#pause-save").addEventListener("click", saveWorld);\ndocument.querySelector("#pause-options").addEventListener("click", () => openWorldOptions("pause-menu"));\ndocument.querySelector("#pause-main-menu").addEventListener("click", () => showMenu("main-menu"));
 document.querySelector("#option-tree-density").addEventListener("input", updateDensityLabel);
 document.querySelector("#options-create").addEventListener("click", () => {
   if (localStorage.getItem(SAVE_KEY) && !confirm("Creating a new world will replace your one saved world on this device. Continue?")) return;
