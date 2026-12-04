@@ -236,3 +236,87 @@ kbd { padding: 3px 5px; border: 1px solid rgba(255,255,255,.16); border-radius: 
 @media (pointer: coarse) and (orientation: portrait) {
   .landscape-card .ui-button { min-height: 46px; }
 }
+
+
+/* Main, world, and world-options menus */
+.menu-screen {
+  position: fixed;
+  z-index: 900;
+  inset: 0;
+  display: none;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 12%, rgba(55,83,59,.98), rgba(20,35,27,.99) 58%, #101b16 100%);
+}
+.menu-screen.active { display: grid; }
+.menu-panel {
+  width: min(100%, 430px);
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid rgba(226,242,220,.16);
+  border-radius: 20px;
+  background: rgba(19,32,24,.78);
+  box-shadow: 0 28px 90px rgba(0,0,0,.38);
+}
+.menu-panel-wide { width: min(100%, 620px); }
+.menu-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 42px; color: #f0f6ec; font-size: 15px; font-weight: 950; letter-spacing: .2em; }
+.menu-panel h1 { margin: 8px 0 10px; font-size: clamp(30px, 6vw, 43px); letter-spacing: -.055em; }
+.menu-panel h2 { margin: 8px 0 22px; font-size: clamp(27px, 5vw, 36px); letter-spacing: -.05em; }
+.menu-description, .menu-footnote, .option-note { color: var(--muted); line-height: 1.55; font-size: 13px; }
+.menu-description { margin: 0 0 26px; }
+.menu-footnote { margin: 22px 0 0; font-size: 11px; }
+.menu-buttons { display: grid; gap: 10px; }
+.menu-buttons-row { display: flex; flex-wrap: wrap; margin-top: 22px; }
+.menu-button {
+  min-height: 47px;
+  padding: 12px 17px;
+  border: 1px solid rgba(226,242,220,.18);
+  border-radius: 10px;
+  color: var(--ink);
+  background: rgba(255,255,255,.055);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .15s, transform .15s, border-color .15s;
+}
+.menu-button:hover { background: rgba(255,255,255,.11); border-color: rgba(226,242,220,.35); transform: translateY(-1px); }
+.menu-button.primary { color: #1b2b1e; background: var(--lime); border-color: var(--lime); }
+.menu-button.primary:hover { background: #c8eca0; }
+.menu-buttons-row .menu-button { flex: 1 1 130px; }
+.world-list { display: grid; gap: 10px; }
+.world-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.045); }
+.world-card h3 { margin: 0 0 5px; font-size: 14px; }
+.world-card p { margin: 0; color: var(--muted); font-size: 11px; }
+.world-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.world-card-actions .menu-button { min-height: 36px; padding: 8px 11px; font-size: 11px; }
+.empty-worlds { padding: 24px 14px; border: 1px dashed rgba(226,242,220,.2); border-radius: 12px; color: var(--muted); text-align: center; font-size: 13px; }
+.options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 17px; }
+.option-field { display: grid; gap: 8px; color: #dce8d8; font-size: 12px; font-weight: 750; }
+.option-field input:not([type="range"]), .option-field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid rgba(226,242,220,.18);
+  border-radius: 8px;
+  outline: none;
+  color: var(--ink);
+  background: #26392d;
+  font: inherit;
+  font-weight: 500;
+}
+.option-field input:focus, .option-field select:focus { border-color: var(--lime); }
+.option-range { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
+.option-range input { grid-column: 1 / -1; width: 100%; accent-color: var(--lime); }
+#tree-density-value { color: var(--lime); font-weight: 700; }
+.option-check { display: flex; align-items: center; gap: 9px; color: #dce8d8; font-size: 12px; font-weight: 750; }
+.option-check input { width: 17px; height: 17px; accent-color: var(--lime); }
+.option-note { margin: 18px 0 0; font-size: 11px; }
+@media (max-width: 520px) {
+  .menu-screen { padding: 14px; }
+  .menu-panel { padding: 24px 19px; border-radius: 15px; }
+  .menu-logo { margin-bottom: 32px; }
+  .options-grid { grid-template-columns: 1fr; }
+  .option-range { grid-column: auto; }
+  .world-card { align-items: flex-start; flex-direction: column; }
+  .world-card-actions { justify-content: flex-start; }
+}
