@@ -30,6 +30,11 @@
       "name": "Leaves",
       "solid": true,
       "color": "#4f9149"
+    },
+    "6": {
+      "name": "Bedrock",
+      "solid": true,
+      "color": "#393b42"
     }
   },
   "hotbar": [
