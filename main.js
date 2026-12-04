@@ -23,7 +23,8 @@ const BLOCKS = {
 };
 const HOTBAR = [1, 2, 3, 4];
 const held = new Set();
-const touch = { left: false, right: false, forward: false, back: false, jump: false };
+const touch = { left: false, right: false, forward: false, back: false, jump: false, flyUp: false, flyDown: false };
+let flying = false;
 const blocks = new Map();
 const blockMeshes = new Map();
 const blockGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -175,18 +176,25 @@ function updatePlayer(dt) {
   if (!collidesAt(player.x + dx, player.y, player.z)) player.x += dx;
   if (!collidesAt(player.x, player.y, player.z + dz)) player.z += dz;
 
-  if ((held.has(" ") || touch.jump) && player.grounded) {
-    player.vy = 8.2;
+  if (flying) {
+    const rise = (held.has(" ") || touch.jump || touch.flyUp ? 1 : 0) - (held.has("control") || touch.flyDown ? 1 : 0);
+    player.vy = rise * 5.2;
+    player.y += player.vy * dt;
     player.grounded = false;
-  }
-  player.vy -= 22 * dt;
-  const nextY = player.y + player.vy * dt;
+  } else {
+    if ((held.has(" ") || touch.jump) && player.grounded) {
+      player.vy = 8.2;
+      player.grounded = false;
+    }
+    player.vy -= 22 * dt;
+    const nextY = player.y + player.vy * dt;
   if (!collidesAt(player.x, nextY, player.z)) {
     player.y = nextY;
     player.grounded = false;
   } else {
     if (player.vy < 0) player.grounded = true;
     player.vy = 0;
+    }
   }
   if (player.y < -10) {
     player.x = WORLD_SIZE / 2 + .5;
@@ -320,11 +328,20 @@ window.addEventListener("keydown", event => {
   if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) event.preventDefault();
   held.add(k);
   if (["1", "2", "3", "4"].includes(k)) selectSlot(Number(k) - 1);
+  if (k === "f" && !event.repeat) toggleFlight();
   if (k === "escape") playHint.style.display = "block";
 });
 window.addEventListener("keyup", event => held.delete(event.key.toLowerCase()));
 window.addEventListener("blur", () => held.clear());
 document.querySelectorAll(".slot").forEach(slot => slot.addEventListener("click", () => selectSlot(Number(slot.dataset.slot))));
+function toggleFlight() {
+  flying = !flying;
+  player.vy = 0;
+  const button = document.querySelector("#mobile-fly");
+  button.textContent = flying ? "FLY ON" : "FLY";
+  button.setAttribute("aria-pressed", String(flying));
+  showToast(flying ? "Flying enabled" : "Flying disabled");
+}
 function bindHold(button, action) {
   const start = event => { event.preventDefault(); touch[action] = true; };
   const stop = event => { event.preventDefault(); touch[action] = false; };
@@ -335,6 +352,7 @@ function bindHold(button, action) {
 }
 document.querySelectorAll("[data-hold]").forEach(button => bindHold(button, button.dataset.hold));
 document.querySelector("#mobile-mine").addEventListener("click", mineBlock);
+document.querySelector("#mobile-fly").addEventListener("click", toggleFlight);
 document.querySelector("#mobile-place").addEventListener("click", placeBlock);
 document.querySelector("#save-button").addEventListener("click", saveWorld);
 document.querySelector("#reset-button").addEventListener("click", () => {
