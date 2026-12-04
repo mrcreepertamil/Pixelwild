@@ -33,5 +33,6 @@ jobs:
           git add build/pixelwild_core.js build/pixelwild_core.wasm
           if ! git diff --cached --quiet; then
             git commit -m "Build Pixelwild C++ WebAssembly engine"
+            git pull --rebase origin main
             git push origin main
           fi
