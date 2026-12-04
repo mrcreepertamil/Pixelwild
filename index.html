@@ -70,6 +70,50 @@
       <p>Mouse: look <span>·</span> Left-click mine <span>·</span> Right-click place</p>
     </footer>
   </main>
+
+  <section class="menu-screen active" id="main-menu" role="dialog" aria-modal="true" aria-labelledby="main-menu-title">
+    <div class="menu-panel">
+      <div class="menu-logo"><span class="brand-mark">P</span><span>PIXELWILD</span></div>
+      <p class="eyebrow">A 3D VOXEL SANDBOX</p>
+      <h1 id="main-menu-title">Your world awaits.</h1>
+      <p class="menu-description">Explore, build, and shape a world of your own.</p>
+      <div class="menu-buttons">
+        <button class="menu-button primary" id="menu-continue">Continue</button>
+        <button class="menu-button" id="menu-worlds">World Menu</button>
+        <button class="menu-button" id="menu-new-world">Create New World</button>
+      </div>
+      <p class="menu-footnote" id="main-menu-status">Your worlds are saved locally on this device.</p>
+    </div>
+  </section>
+  <section class="menu-screen" id="world-menu" role="dialog" aria-modal="true" aria-labelledby="world-menu-title">
+    <div class="menu-panel menu-panel-wide">
+      <p class="eyebrow">YOUR SAVED WORLDS</p>
+      <h2 id="world-menu-title">World Menu</h2>
+      <div class="world-list" id="world-list"></div>
+      <div class="menu-buttons menu-buttons-row">
+        <button class="menu-button primary" id="world-create">Create New World</button>
+        <button class="menu-button" id="world-back">Back</button>
+      </div>
+    </div>
+  </section>
+  <section class="menu-screen" id="world-options" role="dialog" aria-modal="true" aria-labelledby="world-options-title">
+    <div class="menu-panel menu-panel-wide">
+      <p class="eyebrow">CUSTOMIZE YOUR WORLD</p>
+      <h2 id="world-options-title">World Options</h2>
+      <div class="options-grid">
+        <label class="option-field">World name<input id="option-world-name" maxlength="32" value="My World"></label>
+        <label class="option-field">World size<select id="option-world-size"><option value="32">Small · 32 × 32</option><option value="48" selected>Normal · 48 × 48</option><option value="64">Large · 64 × 64</option></select></label>
+        <label class="option-field option-range">Tree density <span id="tree-density-value">Normal</span><input id="option-tree-density" type="range" min="0" max="3" step="1" value="1"></label>
+        <label class="option-check"><input id="option-day-night" type="checkbox" checked> Day / night cycle</label>
+      </div>
+      <p class="option-note">World size and tree density are used when generating a new world. Day / night can be changed at any time.</p>
+      <div class="menu-buttons menu-buttons-row">
+        <button class="menu-button primary" id="options-create">Create World</button>
+        <button class="menu-button" id="options-save">Save Options</button>
+        <button class="menu-button" id="options-back">Back</button>
+      </div>
+    </div>
+  </section>
   <div class="landscape-gate" id="landscape-gate" role="dialog" aria-modal="true" aria-labelledby="landscape-title">
     <div class="landscape-card">
       <div class="landscape-icon" aria-hidden="true">↻</div>
