@@ -84,7 +84,7 @@ function seedToNumber(seed) {
     h ^= String(seed).charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return h >>> 0;
+  return h | 0;
 }
 function hash(x, z) {
   if (wasmCore && wasmCore._pw_seed_hash) return wasmCore._pw_seed_hash(x, z, worldSeedNumber);
@@ -388,7 +388,7 @@ window.addEventListener("keydown", event => {
   held.add(k);
   if (["1", "2", "3", "4"].includes(k)) selectSlot(Number(k) - 1);
   if (k === "f" && !event.repeat) toggleFlight();
-  if (k === "escape") {
+  if (k === "escape" && !gamePaused) {
     if (document.pointerLockElement) document.exitPointerLock();
     showMenu("pause-menu");
   }
@@ -549,7 +549,13 @@ document.querySelector("#options-create").addEventListener("click", () => {
   createWorldFromOptions();
 });
 document.querySelector("#options-save").addEventListener("click", () => {
-  worldSettings = readWorldOptions();
+  const nextSettings = readWorldOptions();
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+    if (Array.isArray(saved?.blocks) && saved.settings?.seed) nextSettings.seed = saved.settings.seed;
+  } catch {}
+  worldSettings = nextSettings;
+  ensureChunksAroundPlayer();
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(worldSettings));
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
@@ -558,6 +564,7 @@ document.querySelector("#options-save").addEventListener("click", () => {
       localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
     }
   } catch {}
+  if (localStorage.getItem(SAVE_KEY)) saveWorld();
   showToast("World options saved");
   showMenu(optionsReturnMenu);
 });
