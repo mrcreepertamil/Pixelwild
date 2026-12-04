@@ -11,8 +11,6 @@ const playHint = document.querySelector("#play-hint");
 const engineConfig = await fetch("./data/game.json").then(r => { if (!r.ok) throw new Error("JSON config unavailable"); return r.json(); }).catch(() => null);
 let wasmCore = null;
 try { const createCore = (await import("./build/pixelwild_core.js")).default; wasmCore = await createCore(); } catch (error) { console.warn("C++ WebAssembly engine not built yet; using compatibility mode.", error); }
-let WORLD_SIZE = engineConfig?.world?.size ?? 48;
-const WORLD_DEPTH = engineConfig?.world?.depth ?? 24;
 const SAVE_KEY = "pixelwild-3d-world-v1";
 const SETTINGS_KEY = "pixelwild-world-settings-v1";
 const defaultWorldSettings = { name: "My World", seed: "PIXELWILD", renderDistance: 1, treeDensity: 1, dayNight: true };
@@ -68,7 +66,7 @@ for (const [id, data] of Object.entries(BLOCKS)) {
   if (Number(id) && data.solid) materials[id] = new THREE.MeshLambertMaterial({ color: data.color });
 }
 
-const player = { x: WORLD_SIZE / 2, y: 12, z: WORLD_SIZE / 2, vy: 0, yaw: 0, pitch: 0, grounded: false };
+const player = { x: .5, y: 12, z: .5, vy: 0, yaw: 0, pitch: 0, grounded: false };
 let selectedSlot = 0;
 let dayTime = 0.35;
 let lastFrame = 0;
