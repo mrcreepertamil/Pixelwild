@@ -17,7 +17,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: mymindstorm/setup-emsdk@v14
       - name: Check browser JavaScript syntax
-        run: node --check main.js
+        run: node --input-type=module --check < main.js
       - name: Compile C++ engine to WebAssembly
         run: |
           mkdir -p build
