@@ -376,12 +376,14 @@ function loadWorld() {
         blocks.set(k, id);
         blockEdits.set(k, id);
       }
-      if (!Array.isArray(data.generatedChunks) && data.worldSize) {
-        for (let x = 0; x < Number(data.worldSize); x++) {
-          for (let z = 0; z < Number(data.worldSize); z++) {
-            setBlock(x, 0, z, 6, false);
-          }
-        }
+      const legacyColumns = new Set();
+      for (const [k] of data.blocks) {
+        const [x, y, z] = parseKey(k);
+        legacyColumns.add(x + "," + z);
+      }
+      for (const column of legacyColumns) {
+        const [x, z] = column.split(",").map(Number);
+        setBlock(x, 0, z, 6, false);
       }
       ensureChunksAroundPlayer();
     }
