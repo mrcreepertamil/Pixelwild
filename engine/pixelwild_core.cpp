@@ -14,6 +14,7 @@ double hash_value(double x, double z) {
 
 extern "C" {
 double pw_hash(double x, double z) { return hash_value(x, z); }
+int pw_terrain_height(int x, int z);
 
 int pw_generated_block(int x, int y, int z, int world_size, int depth, int tree_margin, double tree_chance, int trunk_height, int leaf_min, int leaf_max, int tree_safe_radius) {
   if (x < 0 || z < 0 || x >= world_size || z >= world_size || y < 0 || y >= depth) return 0;
