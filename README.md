@@ -21,9 +21,9 @@ World saves are stored in the browser's local storage on the device where you pl
 
 - `index.html` — browser entry point and interface structure
 - `style.css` — presentation
-- `main.js` — main game entry point and current prototype systems
+- `main.js` — browser input, Three.js rendering, UI and bridge to the engine\n- `engine/pixelwild_core.cpp` — C++ gameplay core compiled to WebAssembly\n- `data/game.json` — JSON block registry, hotbar and world/time settings\n- `build/pixelwild_core.js` and `.wasm` — generated WebAssembly runtime (built by GitHub Actions)
 
-As Pixelwild grows, systems in `main.js` will be separated into reusable engine modules.
+The C++ core is compiled to WebAssembly by `.github/workflows/build-wasm.yml`. Its current migrated systems include camera-relative movement vectors, vertical movement physics, deterministic terrain height/hash and day-cycle ticking. Three.js rendering, browser input, raycasting and localStorage integration remain in JavaScript as the browser adapter; JSON defines the block registry and world settings. If the generated WASM bundle is not available yet, the prototype temporarily uses its JavaScript compatibility path.
 
 ## Deployment
 
