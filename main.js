@@ -515,7 +515,7 @@ function refreshWorldMenu() {
   const list = document.querySelector("#world-list");
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch {}
-  if (!Array.isArray(saved?.blocks)) {
+  if (!Array.isArray(saved?.blockEdits) && !Array.isArray(saved?.blocks)) {
     list.innerHTML = '<div class="empty-worlds">No worlds yet. Create a world to begin your adventure.</div>';
     return;
   }
@@ -584,7 +584,7 @@ document.querySelector("#options-save").addEventListener("click", () => {
   const nextSettings = readWorldOptions();
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
-    if (Array.isArray(saved?.blocks)) nextSettings.seed = worldSettings.seed || "PIXELWILD";
+    if (Array.isArray(saved?.blockEdits) || Array.isArray(saved?.blocks)) nextSettings.seed = worldSettings.seed || "PIXELWILD";
   } catch {}
   worldSettings = nextSettings;
   ensureChunksAroundPlayer();
