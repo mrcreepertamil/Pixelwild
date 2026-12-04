@@ -389,6 +389,9 @@ document.querySelector("#reset-button").addEventListener("click", () => {
 const menuScreens = [...document.querySelectorAll(".menu-screen")];
 let hasLoadedWorld = false;
 function showMenu(id) {
+  const wasPlaying = !gamePaused;
+  gamePaused = true;
+  if (wasPlaying && id === "world-menu") saveWorld();
   if (document.pointerLockElement) document.exitPointerLock();
   menuScreens.forEach(screen => screen.classList.toggle("active", screen.id === id));
   if (id === "world-menu") refreshWorldMenu();
@@ -483,7 +486,8 @@ function createWorldFromOptions() {
   showToast("World created!");
   enterGame();
 }
-document.querySelector("#game-menu").addEventListener("click", () => showMenu("world-menu"));\ndocument.querySelector("#menu-continue").addEventListener("click", () => {
+document.querySelector("#game-menu").addEventListener("click", () => showMenu("world-menu"));
+document.querySelector("#menu-continue").addEventListener("click", () => {
   if (loadWorld()) enterGame();
   else showMenu("world-options");
 });
@@ -556,7 +560,6 @@ function frame(timestamp) {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-if (!loadWorld()) generateWorld();
+showMenu("main-menu");
 resize();
-updatePlayer(0);
 requestAnimationFrame(frame);
