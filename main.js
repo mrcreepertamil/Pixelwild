@@ -483,7 +483,7 @@ function createWorldFromOptions() {
   showToast("World created!");
   enterGame();
 }
-document.querySelector("#menu-continue").addEventListener("click", () => {
+document.querySelector("#game-menu").addEventListener("click", () => showMenu("world-menu"));\ndocument.querySelector("#menu-continue").addEventListener("click", () => {
   if (loadWorld()) enterGame();
   else showMenu("world-options");
 });
