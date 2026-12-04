@@ -8,20 +8,7 @@ const timeLabel = document.querySelector("#time-label");
 const selectedName = document.querySelector("#selected-name");
 const playHint = document.querySelector("#play-hint");
 
-const WORLD_SIZE = 48;
-const WORLD_DEPTH = 24;
-const SAVE_KEY = "pixelwild-3d-world-v1";
-const DAY_TICKS = 24000;
-const TICKS_PER_SECOND = 20;
-const BLOCKS = {
-  0: { name: "Air", solid: false },
-  1: { name: "Grass", solid: true, color: 0x79b84f },
-  2: { name: "Dirt", solid: true, color: 0x93613d },
-  3: { name: "Stone", solid: true, color: 0x828d88 },
-  4: { name: "Wood", solid: true, color: 0xa87543 },
-  5: { name: "Leaves", solid: true, color: 0x4f9149 }
-};
-const HOTBAR = [1, 2, 3, 4];
+const engineConfig = await fetch("./data/game.json").then(r => { if (!r.ok) throw new Error("JSON config unavailable"); return r.json(); }).catch(() => null);\nlet wasmCore = null;\ntry { const createCore = (await import("./build/pixelwild_core.js")).default; wasmCore = await createCore(); } catch (error) { console.warn("C++ WebAssembly engine not built yet; using compatibility mode.", error); }\nconst WORLD_SIZE = engineConfig?.world?.size ?? 48;\nconst WORLD_DEPTH = engineConfig?.world?.depth ?? 24;\nconst SAVE_KEY = "pixelwild-3d-world-v1";\nconst DAY_TICKS = engineConfig?.time?.ticksPerDay ?? 24000;\nconst TICKS_PER_SECOND = engineConfig?.time?.ticksPerSecond ?? 20;\nconst fallbackBlocks = { 0: { name: "Air", solid: false, color: 0x000000 }, 1: { name: "Grass", solid: true, color: 0x79b84f }, 2: { name: "Dirt", solid: true, color: 0x93613d }, 3: { name: "Stone", solid: true, color: 0x828d88 }, 4: { name: "Wood", solid: true, color: 0xa87543 }, 5: { name: "Leaves", solid: true, color: 0x4f9149 } };\nconst BLOCKS = Object.fromEntries(Object.entries(engineConfig?.blocks ?? fallbackBlocks).map(([id, b]) => [id, { ...b, color: typeof b.color === "string" ? Number.parseInt(b.color.replace("#", ""), 16) : b.color }]));\nconst HOTBAR = engineConfig?.hotbar ?? [1, 2, 3, 4];
 const held = new Set();
 const touch = { left: false, right: false, forward: false, back: false, jump: false, flyUp: false, flyDown: false };
 let flying = false;
@@ -206,7 +193,7 @@ function updatePlayer(dt) {
   camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
 }
 function updateDayNight(dt) {
-  dayTime = (dayTime + dt * TICKS_PER_SECOND / DAY_TICKS) % 1;
+  dayTime = wasmCore ? wasmCore._pw_tick_day(dayTime, dt) : (dayTime + dt * TICKS_PER_SECOND / DAY_TICKS) % 1;
   const sunAngle = (dayTime - 0.25) * Math.PI * 2;
   const daylight = Math.max(0, Math.sin(sunAngle));
   const skyDay = new THREE.Color(0x83c6dc), skyNight = new THREE.Color(0x101b31);
